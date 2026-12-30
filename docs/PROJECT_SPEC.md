@@ -69,15 +69,18 @@ The available spawn variants depend on the selected zone.
 The actual six maps, zone names and spawn variants remain to be defined.
 
 ## Pop-out overlay
-- Compact window.
-- Always-on-top behaviour.
-- Draggable positioning.
-- Supports the three output formats.
-- Designed for use alongside the game.
-- Test with borderless fullscreen.
+- Compact, independently movable and resizable window.
+- Pin button toggles always-on-top behaviour and shows its active state.
+- Show More reveals waves 8–15.
+- Copy uses the selected output format and copies only visible wave rows.
+- The window reads the latest active recording and selected format.
+- Designed for use alongside the game and testable with borderless fullscreen.
+
+## Output formats
+- Format A: `1. Cliff · Boat`.
+- Format B: `Wave 1: Cliff, Boat`.
+- Format C: `1 — Cliff / Boat`.
+- Empty waves use `---` in every format.
 
 ## Unspecified
-- Exact output formats A/B/C.
 - Map names and their zones.
-- Spawn variants for each zone.
-- Overlay wave navigation behaviour.

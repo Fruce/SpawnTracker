@@ -1,0 +1,286 @@
+QWidget {
+    background: @WINDOW@;
+    color: @TEXT@;
+    font-family: "Bahnschrift", "Aptos", "Segoe UI Variable Text", "Segoe UI";
+    font-size: @BODY_FONT_SIZE@;
+}
+QMainWindow { background: @WINDOW@; }
+QLabel { background: transparent; border: 0; }
+QLabel#homeDate, QLabel#homeTitle { color: @TEXT@; font-weight: 400; }
+QLabel#homeDate { color: @GOLD@; font-size: 14px; letter-spacing: 0.4px; }
+QLabel#mutedLabel { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
+QLabel#recordingNumber { color: @TEXT@; font-weight: 400; }
+QLabel#recordingTitle { color: @TEXT@; font-weight: 600; }
+QLabel#recordingDetails { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
+QLabel#pageTitle {
+    color: @TEXT@;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 8px;
+}
+
+QFrame#homeHeader { background: @PANEL@; border: 0; }
+QFrame#homePanel, QFrame#actionsPanel {
+    background: @PANEL@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+}
+QFrame#mapPanel {
+    background: @PANEL@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+}
+QFrame#formatSegment {
+    background: transparent;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+}
+QFrame#recordingRow {
+    background: transparent;
+    border: 0;
+}
+QWidget#rowContent { background: transparent; }
+QScrollArea#recordingScroll, QWidget#recordingRows { background: transparent; border: 0; }
+QFrame#separator { background: @BORDER@; }
+QFrame#accentSeparator { background: @DIVIDER@; }
+QFrame#hoverTooltip {
+    background: #05070a;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+}
+QLabel#hoverTooltipLabel {
+    color: @TEXT@;
+    background: transparent;
+    padding: 4px 8px;
+}
+
+QPushButton, QToolButton {
+    color: @TEXT@;
+    background: @CARD@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+    padding: @ROW_GAP@;
+    min-height: @BUTTON_HEIGHT@;
+    max-height: @BUTTON_HEIGHT@;
+}
+QPushButton:hover, QToolButton:hover { background: @HOVER@; }
+QPushButton:pressed, QToolButton:pressed { background: @SELECTED@; }
+QPushButton:disabled, QToolButton:disabled { color: @MUTED@; }
+QPushButton#formatTab {
+    min-height: @BUTTON_HEIGHT@;
+    max-height: @BUTTON_HEIGHT@;
+    min-width: 0;
+    max-width: 16777215px;
+    padding: 0;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+    color: @MUTED@;
+    background: transparent;
+    font-weight: 700;
+}
+QPushButton#formatTab:checked {
+    color: @GOLD@;
+    background: @SELECTED@;
+    border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
+}
+QPushButton#formatTab:hover:!checked {
+    background: transparent;
+    border: @BORDER_WIDTH@ solid @MUTED@;
+    border-radius: @PANEL_RADIUS@;
+}
+QToolButton#iconButton {
+    min-width: @BUTTON_HEIGHT@;
+    max-width: @BUTTON_HEIGHT@;
+    min-height: @BUTTON_HEIGHT@;
+    max-height: @BUTTON_HEIGHT@;
+    padding: @ROW_GAP@;
+}
+QToolButton#listActionButton {
+    min-width: @LIST_ACTION_CONTENT_SIZE@;
+    max-width: @LIST_ACTION_CONTENT_SIZE@;
+    min-height: @LIST_ACTION_CONTENT_SIZE@;
+    max-height: @LIST_ACTION_CONTENT_SIZE@;
+    padding: 2px;
+    background: transparent;
+    border: @BORDER_WIDTH@ solid transparent;
+}
+QToolButton#listActionButton:hover {
+    background: @HOVER_LIGHT@;
+    border-color: @MUTED@;
+}
+QPushButton#actionTile {
+    color: @TEXT@;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-size: @BODY_FONT_SIZE@;
+    font-weight: 600;
+    text-align: center;
+    padding: 0;
+    min-height: 0;
+    max-height: 16777215px;
+}
+QPushButton#actionTile:hover {
+    color: @TEXT@;
+    background: @SELECTED@;
+    border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
+}
+
+QFrame#editorPanelLeft, QFrame#editorPanelRight {
+    background: @PANEL@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+}
+QWidget#editorHeader { background: @PANEL@; }
+QFrame#editorFooter { background: @PANEL@; border: 0; }
+QFrame#editorPanelRight { background: @WINDOW@; }
+QFrame#editorPanelLeft { background: #090c10; }
+QLabel#editorHeading, QLabel#entryNumber, QLabel#entryZone { color: @TEXT@; }
+QLabel#editorHeading { font-size: @EDITOR_HEADER_FONT_SIZE@; }
+QLabel#entryVariant { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
+QFrame#entryRow {
+    background: #090c10;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+}
+QFrame#entryRow[hasEntry="true"] { background: @CARD@; }
+QFrame#entryRow[hasEntry="true"]:hover {
+    background: @HOVER_LIGHT@;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+}
+QPushButton#entryArrow {
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 12px;
+    max-height: 12px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+QPushButton#entryRemoveControl {
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+}
+QPushButton#entryRemoveControl:hover {
+    background: transparent;
+    border: 0;
+}
+QPushButton#zonePlaceholder {
+    color: @TEXT@;
+    background: @PANEL@;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+    padding: 3px;
+    font-size: @BODY_FONT_SIZE@;
+    font-weight: 600;
+    text-align: center;
+    min-height: 0;
+    max-height: 16777215px;
+}
+QPushButton#zonePlaceholder:hover {
+    background: @SELECTED@;
+    border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
+}
+QPushButton#nextWaveButton {
+    min-width: 0;
+    min-height: @EDITOR_HEADER_BUTTON_HEIGHT@;
+    max-height: @EDITOR_HEADER_BUTTON_HEIGHT@;
+    text-align: center;
+    padding: 0;
+    background: transparent;
+    border: @BORDER_WIDTH@ solid transparent;
+    border-radius: @PANEL_RADIUS@;
+    color: @MUTED@;
+    font-weight: 600;
+}
+QPushButton#nextWaveButton:hover {
+    color: #f3f8ff;
+    background: rgba(156, 207, 255, 18);
+    border: @BORDER_WIDTH@ solid #a8d8ff;
+    border-bottom: 2px solid #a8d8ff;
+}
+QPushButton#mapCard {
+    text-align: center;
+    background: transparent;
+    border: @BORDER_WIDTH@ solid transparent;
+    border-radius: @PANEL_RADIUS@;
+    padding: 0;
+    font-weight: 300;
+    min-height: @MAP_ROW_CONTENT_HEIGHT@;
+    max-height: @MAP_ROW_CONTENT_HEIGHT@;
+}
+QLabel#mapName {
+    color: @TEXT@;
+    background: transparent;
+    font-size: @MAP_FONT_SIZE@;
+    letter-spacing: 1px;
+    font-weight: 300;
+}
+QLabel#mapName[mapHover="yes"] {
+    color: @GOLD_HOVER@;
+    font-size: 16px;
+    letter-spacing: 1px;
+}
+QPushButton#mapCard:hover {
+    background: transparent;
+}
+QFrame#mapHoverRule {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 0,
+        stop: 0 rgba(240, 199, 94, 0),
+        stop: 0.25 rgba(240, 199, 94, 170),
+        stop: 0.5 @GOLD_HOVER@,
+        stop: 0.75 rgba(240, 199, 94, 170),
+        stop: 1 rgba(240, 199, 94, 0)
+    );
+    border: 0;
+}
+QPushButton#linkButton {
+    background: transparent;
+    border: 0;
+    color: @MUTED@;
+    padding: 0 @ROW_GAP@;
+    min-height: @SHOW_MORE_HEIGHT@;
+    max-height: @SHOW_MORE_HEIGHT@;
+}
+QPushButton#linkButton:hover { color: @TEXT@; background: @CARD@; }
+QComboBox {
+    color: @TEXT@;
+    background: @CARD@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    border-radius: @PANEL_RADIUS@;
+    padding: 2px 6px;
+    min-height: @BUTTON_HEIGHT@;
+}
+QComboBox::drop-down { border: 0; width: @BUTTON_HEIGHT@; }
+QComboBox QAbstractItemView { background: @CARD@; selection-background-color: @SELECTED@; }
+QToolButton#waveDropdownButton {
+    min-width: 22px;
+    max-width: 22px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: @PANEL_RADIUS@;
+}
+QToolButton#waveDropdownButton:hover { background: @CARD@; }
+QToolButton#waveDropdownButton::menu-indicator { image: none; width: 0; }
+QMenu {
+    color: @TEXT@;
+    background: @CARD@;
+    border: @BORDER_WIDTH@ solid @BORDER@;
+    padding: 3px;
+}
+QMenu::item { padding: 4px 12px; }
+QMenu::item:selected { background: @SELECTED@; color: @GOLD@; }
