@@ -714,6 +714,16 @@ class WaveEditorScreen(QWidget):
         self._original_snapshot = tuple((None, None, None) for _ in range(15))
         self._available_zones: tuple[str, ...] = ()
         self._zone_catalog: dict[str, dict] = {}
+        self._hovered_zone_name = ""
+        self._hovered_zone_button: QPushButton | None = None
+
+        self._zone_hover_timer = QTimer(self)
+        self._zone_hover_timer.setSingleShot(True)
+        self._zone_hover_timer.setInterval(300)
+        self._zone_hover_timer.timeout.connect(
+            self._open_hovered_zone_popup
+        )
+
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -812,14 +822,19 @@ class WaveEditorScreen(QWidget):
         for number in range(1, 4):
             zone = QPushButton(f"Zone placeholder {number}")
             zone.setObjectName("zonePlaceholder")
+            zone.setProperty("zoneHover", "no")
             zone.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
             )
+            
             zone.clicked.connect(
                 lambda checked=False, button=zone: self._add_zone(button.text())
             )
             right.addWidget(zone, 1)
             self.zone_buttons.append(zone)
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
         panels.addWidget(self.zones_panel, 1)
         root.addLayout(panels, 1)
 
@@ -1088,7 +1103,102 @@ class WaveEditorScreen(QWidget):
         for button in self.zone_buttons:
             button.setEnabled(bool(self._available_zones) and has_empty_slot)
 
+    def _close_zone_popup(self) -> None:
+        menu = getattr(self, "_active_zone_menu", None)
 
+        if menu is not None:
+            menu.close()
+            self._active_zone_menu = None
+
+        self._hovered_zone_name = ""
+
+    def _set_zone_button_hover(
+        self, button: QPushButton, hovered: bool
+    ) -> None:
+        button.setProperty("zoneHover", "yes" if hovered else "no")
+
+        button.style().unpolish(button)
+        button.style().polish(button)
+        button.update()
+
+    def _check_zone_hover_boundary(self) -> None:
+        button = self._hovered_zone_button
+
+        if button is None:
+            return
+
+        cursor_inside = button.rect().contains(
+            button.mapFromGlobal(QCursor.pos())
+        )
+
+        if cursor_inside:
+            return
+
+        self._zone_hover_timer.stop()
+        self._set_zone_button_hover(button, False)
+        self._hovered_zone_button = None
+
+        self._close_zone_popup()
+
+    def _open_hovered_zone_popup(self) -> None:
+        button = self._hovered_zone_button
+
+        if button is None:
+            return
+
+        cursor_inside = button.rect().contains(
+            button.mapFromGlobal(QCursor.pos())
+        )
+
+        if not cursor_inside:
+            self._check_zone_hover_boundary()
+            return
+
+        self._add_zone(button.text())
+
+    def eventFilter(self, watched: QObject, event) -> bool:
+        event_type = event.type()
+
+        if event_type in (
+            QEvent.Type.Enter,
+            QEvent.Type.Leave,
+            QEvent.Type.MouseMove,
+        ):
+            self._check_zone_hover_boundary()
+
+        if watched in self.zone_buttons:
+
+            if event_type == QEvent.Type.Enter:
+                if self._hovered_zone_button is not watched:
+
+                    previous_button = self._hovered_zone_button
+
+                    if previous_button is not None:
+                        self._set_zone_button_hover(
+                            previous_button, False
+                        )
+
+                    self._zone_hover_timer.stop()
+                    self._close_zone_popup()
+
+                    self._hovered_zone_button = watched
+                    self._set_zone_button_hover(watched, True)
+
+                    zone_name = watched.text()
+                    zone_id = _catalog_identifier(zone_name)
+                    zone_data = self._zone_catalog.get(zone_id, {})
+
+                    if zone_data.get("spawn_variants"):
+                        self._hovered_zone_name = zone_name
+                        self._zone_hover_timer.start()
+                    else:
+                        self._hovered_zone_name = ""
+
+            elif event_type == QEvent.Type.MouseButtonPress:
+                self._zone_hover_timer.stop()
+
+        return super().eventFilter(watched, event)
+    
     def _add_zone(self, zone_name: str) -> None:
         """Open a subzone menu when the selected zone has subzones."""
         if zone_name not in self._available_zones:
@@ -1107,7 +1217,13 @@ class WaveEditorScreen(QWidget):
         variants = zone_data.get("spawn_variants", [])
 
         if variants:
+            # Don't create another popup if one is already visible.
+            active_menu = getattr(self, "_active_zone_menu", None)
+            if active_menu is not None and active_menu.isVisible():
+                return
+
             menu = QMenu(self)
+            self._active_zone_menu = menu
 
             for variant in variants:
                 action = menu.addAction(variant["name"])
@@ -1175,20 +1291,8 @@ class WaveEditorScreen(QWidget):
                     min(y, bounds.bottom() - menu_size.height() + 1),
                 )
 
-            menu.exec(QPoint(x, y))
+            menu.popup(QPoint(x, y))
 
-
-
-            screen = QApplication.screenAt(cursor_pos)
-            if screen is not None:
-                bounds = screen.availableGeometry()
-                x = max(bounds.left(), x)
-                y = max(
-                    bounds.top(),
-                    min(y, bounds.bottom() - menu_size.height() + 1),
-                )
-
-            menu.exec(QPoint(x, y))
             return
 
         self._add_zone_entry(zone_name, "")

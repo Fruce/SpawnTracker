@@ -192,9 +192,15 @@ QPushButton#zonePlaceholder {
     min-height: 0;
     max-height: 16777215px;
 }
-QPushButton#zonePlaceholder:hover {
+QPushButton#zonePlaceholder[zoneHover="yes"] {
     background: @SELECTED@;
     border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
+}
+
+QPushButton#zonePlaceholder[zoneHover="no"] {
+    background: @PANEL@;
+    border: 0;
     border-radius: @PANEL_RADIUS@;
 }
 QPushButton#nextWaveButton {
