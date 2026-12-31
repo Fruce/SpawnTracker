@@ -6,13 +6,19 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
-    QMessageBox,
     QStackedWidget,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
 )
+
 
 from ..core.models import Recording, create_recording, utc_timestamp
 from ..core.repositories import JsonRecordingRepository, PersistenceError
@@ -34,7 +40,14 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("SpawnTracker")
+        self.setWindowTitle("SpawnTracker • Fruce")
+        logo_path = Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+        app_icon = QIcon(str(logo_path))
+
+        self.setWindowIcon(app_icon)
+
+        if QApplication.instance() is not None:
+            QApplication.instance().setWindowIcon(app_icon)
 
         recordings_path = Path(__file__).resolve().parents[2] / "data" / "recordings.json"
         self.recording_repository = JsonRecordingRepository(recordings_path)
@@ -142,13 +155,18 @@ class MainWindow(QMainWindow):
             self.move(self.x(), self.y() + vertical_offset)
 
     def show_home(self) -> None:
+        if self.home_screen.expanded:
+            self.home_screen._toggle_show_more()
+
         self.setFixedSize(Metrics.WINDOW_WIDTH, self._home_collapsed_height)
         self.stack.setCurrentIndex(self.HOME)
 
     def show_map_selection(self) -> None:
-
+        self.setFixedSize(
+            Metrics.WINDOW_WIDTH,
+            self._home_collapsed_height
+        )
         self.stack.setCurrentIndex(self.MAP_SELECTION)
-        self.setFixedSize(Metrics.WINDOW_WIDTH, self.map_selection_screen.sizeHint().height())
 
     def begin_new_recording(self, map_name: str) -> None:
         recording = create_recording(
@@ -174,7 +192,10 @@ class MainWindow(QMainWindow):
         self._is_new_recording = is_new
         self.wave_editor_screen.set_placeholder_map(map_name)
         self.wave_editor_screen.load_recording(recording)
-        self.setFixedSize(Metrics.WINDOW_WIDTH, Metrics.WAVE_EDITOR_WINDOW_HEIGHT)
+        self.setFixedSize(
+            Metrics.WINDOW_WIDTH,
+            self._home_collapsed_height
+        )
         self.stack.setCurrentIndex(self.WAVE_EDITOR)
 
     def save_current_recording(self) -> None:
@@ -209,15 +230,88 @@ class MainWindow(QMainWindow):
             self.show_home()
             return
 
-        dialog = QMessageBox(self)
+        dialog = QDialog(self)
         dialog.setWindowTitle("Unsaved changes")
-        dialog.setText("Save your changes before returning to the home page?")
-        dialog.setIcon(QMessageBox.Icon.Question)
-        save_option = dialog.addButton(QMessageBox.StandardButton.Save)
-        dialog.addButton(QMessageBox.StandardButton.Cancel)
-        dialog.setDefaultButton(QMessageBox.StandardButton.Save)
-        dialog.exec()
-        if dialog.clickedButton() is save_option:
+        dialog.setFixedSize(280, 135)
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #0e131a;
+                border: 1px solid #303943;
+                border-radius: 8px;
+            }
+
+            QLabel {
+                color: #e5e9ed;
+                font-size: 15px;
+                padding: 8px;
+            }
+
+            QPushButton {
+                min-height: 28px;
+                border: 6px solid transparent;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            QPushButton#saveDialogSave {
+                background: #c69b52;
+                color: #111820;
+            }
+
+            QPushButton#saveDialogSave:hover {
+                background: #d4aa61;
+                border: 1px solid #f5c26b;
+            }
+
+            QPushButton#saveDialogSave:pressed {
+                background: #a98040;
+                border: 1px solid #f5c26b;
+            }
+
+            QPushButton#saveDialogCancel {
+                background: #19212a;
+                color: #b8c3ce;
+                border-left: 1px solid #303943;
+            }
+
+            QPushButton#saveDialogCancel:hover {
+                background: #222d38;
+                border: 1px solid #80602e;
+            }
+
+            QPushButton#saveDialogCancel:pressed {
+                background: #111820;
+                border: 1px solid #a47b3d;
+            }
+        """)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(0, 0, 0, 2)
+        layout.setSpacing(0)
+
+        message = QLabel("Save Changes?")
+        message.setWordWrap(True)
+        message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(message, 1)
+
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(0)
+
+        save_button = QPushButton("SAVE")
+        save_button.setObjectName("saveDialogSave")
+
+        cancel_button = QPushButton("CANCEL")
+        cancel_button.setObjectName("saveDialogCancel")
+
+        buttons.addWidget(save_button, 1)
+        buttons.addWidget(cancel_button, 1)
+
+        layout.addLayout(buttons)
+
+        save_button.clicked.connect(dialog.accept)
+        cancel_button.clicked.connect(dialog.reject)
+
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.save_current_recording()
         else:
             self.show_home()

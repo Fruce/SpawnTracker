@@ -199,19 +199,11 @@ QPushButton#zonePlaceholder {
     font-weight: 600;
     text-align: center;
     min-height: 0;
-    max-height: 16777215px;
-}
-QPushButton#zonePlaceholder[zoneHover="yes"] {
-    background: @SELECTED@;
-    border: @BORDER_WIDTH@ solid @GOLD@;
-    border-radius: @PANEL_RADIUS@;
+    max-height: 100000px;
 }
 
-QPushButton#zonePlaceholder[zoneHover="no"] {
-    background: @PANEL@;
-    border: 0;
-    border-radius: @PANEL_RADIUS@;
-}
+
+
 QPushButton#nextWaveButton {
     min-width: 0;
     min-height: @EDITOR_HEADER_BUTTON_HEIGHT@;
@@ -223,6 +215,13 @@ QPushButton#nextWaveButton {
     border-radius: @PANEL_RADIUS@;
     color: @MUTED@;
     font-weight: 600;
+}
+
+QPushButton#zonePlaceholder[zoneHover="yes"]:enabled {
+    color: @TEXT@;
+    background: @SELECTED@;
+    border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
 }
 QPushButton#nextWaveButton:hover {
     color: #f3f8ff;

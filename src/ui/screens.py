@@ -723,9 +723,9 @@ class HomeScreen(QWidget):
 
         self.recordings_panel = QFrame()
         self.recordings_panel.setObjectName("homePanel")
-        recordings = QVBoxLayout(self.recordings_panel)
+        recordings = QGridLayout(self.recordings_panel)
         recordings.setContentsMargins(Metrics.OUTER_PADDING, 0, 0, 0)
-        recordings.setSpacing(Metrics.ROW_GAP)
+        recordings.setSpacing(0)
         icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
         self._button_tooltip = _CenteredButtonTooltip(self)
 
@@ -748,10 +748,9 @@ class HomeScreen(QWidget):
             row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)            
             self.recording_rows.append(row)
         scroll.setWidget(row_container)
-        recordings.addWidget(scroll, 1)
-
+        recordings.addWidget(scroll, 0, 0)
         self.show_more_button = self._icon_button(
-            icon_dir / "chevrons-down.svg", "Show more"
+            icon_dir / "chevron-down.svg", "Show more"
         )
         self.show_more_button.clicked.connect(self._toggle_show_more)
         self.show_more_button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
@@ -761,22 +760,12 @@ class HomeScreen(QWidget):
         recordings.addWidget(
             self.show_more_button,
             0,
-            Qt.AlignmentFlag.AlignHCenter,
-        )
-
-        self.show_more_button = self._icon_button(
-            icon_dir / "chevrons-down.svg", "Show more"
-        )
-        self.show_more_button.clicked.connect(self._toggle_show_more)
-        self.show_more_button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-        self._button_tooltip.watch(
-            self.show_more_button, self.show_more_button.accessibleName()
-        )
-        recordings.addWidget(
-            self.show_more_button,
             0,
-            Qt.AlignmentFlag.AlignHCenter,
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
         )
+        self.show_more_button.raise_()
+
+
         self.recordings_panel.setFixedHeight(
             Metrics.list_panel_height(Metrics.INITIAL_RECORDING_ROWS)
         )
@@ -818,6 +807,7 @@ class HomeScreen(QWidget):
         self.recordings_panel.setFixedHeight(height)
         self.actions_panel.setFixedHeight(height)
 
+    
     def _recording_row(self, number: int, icon_dir: Path, with_actions: bool = False) -> QFrame:
         """Build one numbered recording row with row-1 actions."""
         card = QFrame()
@@ -834,11 +824,11 @@ class HomeScreen(QWidget):
             f"QFrame#recordingRow {{ background-color: {row_shade}; }}"
         )
 
+        # Layered layout: title, number and actions share the full row.
         stack = QStackedLayout(card)
         stack.setContentsMargins(Metrics.ROW_GAP, 0, 0, Metrics.ROW_GAP)
         stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
 
-        # Main row content
         line_content = QWidget()
         line_content.setObjectName("rowContent")
 
@@ -846,28 +836,31 @@ class HomeScreen(QWidget):
         line_layout.setContentsMargins(0, 0, 0, 0)
         line_layout.setSpacing(0)
 
+        title = QLabel("—")
+        title.setObjectName("recordingTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setMinimumWidth(0)
+        title.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Preferred,
+        )
+        title.setStyleSheet(
+            "font-weight: normal;"
+            + (" color: #f5c26b;" if is_boss_wave else "")
+        )
+
+        if number == 7:
+            blur = QGraphicsBlurEffect(title)
+            blur.setBlurRadius(1.5)
+            blur.setEnabled(not self.expanded)
+            title.setGraphicsEffect(blur)
+
         number_label = QLabel(f"{number}.")
         number_label.setObjectName("recordingNumber")
         number_label.setFixedWidth(20)
 
         if is_boss_wave:
             number_label.setStyleSheet("color: #f5c26b;")
-
-        title = QLabel("—")
-        title.setObjectName("recordingTitle")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet(
-            "font-weight: normal;"
-            + (" color: #f5c26b;" if is_boss_wave else "")
-        )
-
-        if is_boss_wave:
-            title.setStyleSheet("color: #f5c26b;")
-        if number == 7:
-            blur = QGraphicsBlurEffect(title)
-            blur.setBlurRadius(1.5)
-            blur.setEnabled(not self.expanded)
-            title.setGraphicsEffect(blur)
 
         line_layout.addWidget(title, 0, 0)
         line_layout.addWidget(
@@ -879,8 +872,6 @@ class HomeScreen(QWidget):
         self.wave_detail_labels.append(title)
         stack.addWidget(line_content)
 
-
-        # Overlay actions
         if with_actions:
             actions_panel = QWidget()
             actions_panel.setAttribute(
@@ -891,7 +882,6 @@ class HomeScreen(QWidget):
             actions_layout = QHBoxLayout(actions_panel)
             actions_layout.setContentsMargins(0, 0, 0, 0)
             actions_layout.setSpacing(2)
-
 
             self.copy_button = self._icon_button(
                 icon_dir / "copy.svg", "Copy"
@@ -905,19 +895,13 @@ class HomeScreen(QWidget):
             self.popout_button.clicked.connect(self.popout_requested.emit)
             self.popout_button.setEnabled(False)
 
-            for button in (
-                self.copy_button,
-                self.popout_button,
-            ):
+            for button in (self.copy_button, self.popout_button):
                 button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
                 self._button_tooltip.watch(button, button.accessibleName())
 
             actions_layout.addStretch(1)
 
-            for button in (
-                self.copy_button,
-                self.popout_button,
-            ):
+            for button in (self.copy_button, self.popout_button):
                 actions_layout.addWidget(
                     button,
                     alignment=Qt.AlignmentFlag.AlignTop,
@@ -945,9 +929,19 @@ class HomeScreen(QWidget):
         self._current_map_name = map_name
         self.date_label.setText(
             datetime.fromisoformat(recording.created_at.replace("Z", "+00:00"))
+            .astimezone()
             .strftime("%d.%m.%y")
         )
-        self.title_label.setText(map_name.upper())
+        short_names = {
+            "The Shores of Vengeance": "THE SHORES",
+            "The Defense of Aoi Village": "AOI VILLAGE",
+            "The Shadows of War": "SHADOWS OF WAR",
+            "Blood in the Snow": "BLOOD IN THE SNOW",
+            "Twilight & Ashes": "TWILIGHT & ASHES",
+            "Blood & Steel": "BLOOD & STEEL",
+        }
+
+        self.title_label.setText(short_names.get(map_name, map_name).upper())
         self._render_recording()
         if self.popout_button is not None:
             self.popout_button.setEnabled(True)
@@ -974,8 +968,20 @@ class HomeScreen(QWidget):
         self.format_changed.emit(self._output_format)
 
     def visible_copy_text(self) -> str:
-        limit = 15 if self.expanded else 7
-        return "\n".join(label.text() for label in self.wave_detail_labels[:limit])
+        limit = 15
+
+        date = self.date_label.text()
+        map_name = self.title_label.text()
+
+        wave_text = "\n".join(
+            recording_wave_lines(self._current_recording, self._output_format)[:limit]
+        )
+
+        return (
+            f"{date}\n"
+            f"{map_name}\n\n"
+            f"{wave_text}"
+        )
 
     def _copy_visible_recording(self) -> None:
         if self._current_recording is None:
@@ -1003,7 +1009,7 @@ class HomeScreen(QWidget):
 
         if self.show_more_button is not None:
             icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
-            icon_name = "chevrons-up.svg" if show_all else "chevrons-down.svg"
+            icon_name = "chevron-up.svg" if show_all else "chevron-down.svg"
             self.show_more_button.setIcon(QIcon(str(icon_dir / icon_name)))
 
             text = "Show less" if show_all else "Show more"
@@ -1127,7 +1133,7 @@ class WaveEditorScreen(QWidget):
         wave_section = QWidget(top_header)
         wave_layout = QHBoxLayout(wave_section)
         wave_layout.setContentsMargins(18, 0, 18, 0)
-        wave_layout.setSpacing(2)
+        wave_layout.setSpacing(9)
         self.wave_title_label = QLabel("WAVE 01")
         self.wave_title_label.setObjectName("editorHeading")
         self.wave_title_label.setAlignment(
@@ -1139,8 +1145,9 @@ class WaveEditorScreen(QWidget):
         self.wave_selector.setAccessibleName("Select wave")
         self.wave_selector.hide()
         wave_menu = QMenu(self)
+        wave_menu.setMinimumWidth(70)
         for index in range(15):
-            action = wave_menu.addAction(f"{index + 1:02d}")
+            action = wave_menu.addAction(f"    {index + 1:02d}   ")
             action.triggered.connect(
                 lambda checked=False, selected=index:
                 self.wave_selector.setCurrentIndex(selected)
@@ -1301,7 +1308,7 @@ class WaveEditorScreen(QWidget):
 
         reorder = QVBoxLayout()
         reorder.setContentsMargins(0, 0, 0, 0)
-        reorder.setSpacing(3)
+        reorder.setSpacing(7)
 
         up = QPushButton()
         up.setObjectName("entryArrow")
@@ -1546,9 +1553,11 @@ class WaveEditorScreen(QWidget):
         has_empty_slot = any(entry is None for entry in entries)
 
         for button in self.zone_buttons:
-            button.setEnabled(
-                bool(self._available_zones) and has_empty_slot
-            )
+            can_select = bool(self._available_zones) and has_empty_slot
+            button.setEnabled(can_select)
+
+            if not can_select:
+                self._set_zone_button_hover(button, False)
 
     def _close_zone_popup(self) -> None:
         menu = getattr(self, "_active_zone_menu", None)
@@ -1563,6 +1572,9 @@ class WaveEditorScreen(QWidget):
     def _set_zone_button_hover(
         self, button: QPushButton, hovered: bool
     ) -> None:
+        if not button.isEnabled():
+            hovered = False
+
         button.setProperty("zoneHover", "yes" if hovered else "no")
 
         button.style().unpolish(button)

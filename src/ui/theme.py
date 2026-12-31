@@ -31,7 +31,7 @@ class Metrics:
     EDITOR_HEADER_BUTTON_HEIGHT = 42
     EDITOR_HEADER_FONT_SIZE = 16
     MAP_HEADING_HEIGHT = 44
-    FOOTER_HEIGHT = 40
+    FOOTER_HEIGHT = 52
     PANEL_RADIUS = 6
     BORDER_WIDTH = 1
     RIGHT_COLUMN_WIDTH = 120
@@ -47,8 +47,6 @@ class Metrics:
             2 * cls.BORDER_WIDTH
             + row_count * cls.ROW_HEIGHT
             + max(0, row_count - 1) * cls.ROW_GAP
-            + cls.ROW_GAP
-            + cls.LIST_ACTION_BUTTON_SIZE
         )
 
     @classmethod

@@ -174,21 +174,21 @@
     "id": "blood-and-steel",
     "name": "Blood & Steel",
     "zones": [
-      {
-        "id": "zone-1",
-        "name": "Zone 1",
+    {
+        "id": "camp",
+        "name": "Camp",
         "spawn_variants": []
-      },
-      {
-        "id": "zone-2",
-        "name": "Zone 2",
+    },
+    {
+        "id": "cliff",
+        "name": "Cliff",
         "spawn_variants": []
-      },
-      {
-        "id": "zone-3",
-        "name": "Zone 3",
+    },
+    {
+        "id": "island",
+        "name": "Island",
         "spawn_variants": []
-      }
+    }
     ]
   }
 ]
