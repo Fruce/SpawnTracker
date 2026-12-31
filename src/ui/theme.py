@@ -47,6 +47,8 @@ class Metrics:
             2 * cls.BORDER_WIDTH
             + row_count * cls.ROW_HEIGHT
             + max(0, row_count - 1) * cls.ROW_GAP
+            + cls.ROW_GAP
+            + cls.LIST_ACTION_BUTTON_SIZE
         )
 
     @classmethod

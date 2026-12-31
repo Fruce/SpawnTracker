@@ -748,7 +748,35 @@ class HomeScreen(QWidget):
             row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)            
             self.recording_rows.append(row)
         scroll.setWidget(row_container)
-        recordings.addWidget(scroll)
+        recordings.addWidget(scroll, 1)
+
+        self.show_more_button = self._icon_button(
+            icon_dir / "chevrons-down.svg", "Show more"
+        )
+        self.show_more_button.clicked.connect(self._toggle_show_more)
+        self.show_more_button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._button_tooltip.watch(
+            self.show_more_button, self.show_more_button.accessibleName()
+        )
+        recordings.addWidget(
+            self.show_more_button,
+            0,
+            Qt.AlignmentFlag.AlignHCenter,
+        )
+
+        self.show_more_button = self._icon_button(
+            icon_dir / "chevrons-down.svg", "Show more"
+        )
+        self.show_more_button.clicked.connect(self._toggle_show_more)
+        self.show_more_button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._button_tooltip.watch(
+            self.show_more_button, self.show_more_button.accessibleName()
+        )
+        recordings.addWidget(
+            self.show_more_button,
+            0,
+            Qt.AlignmentFlag.AlignHCenter,
+        )
         self.recordings_panel.setFixedHeight(
             Metrics.list_panel_height(Metrics.INITIAL_RECORDING_ROWS)
         )
@@ -864,10 +892,6 @@ class HomeScreen(QWidget):
             actions_layout.setContentsMargins(0, 0, 0, 0)
             actions_layout.setSpacing(2)
 
-            self.show_more_button = self._icon_button(
-                icon_dir / "chevrons-down.svg", "Show more"
-            )
-            self.show_more_button.clicked.connect(self._toggle_show_more)
 
             self.copy_button = self._icon_button(
                 icon_dir / "copy.svg", "Copy"
@@ -882,7 +906,6 @@ class HomeScreen(QWidget):
             self.popout_button.setEnabled(False)
 
             for button in (
-                self.show_more_button,
                 self.copy_button,
                 self.popout_button,
             ):
@@ -892,7 +915,6 @@ class HomeScreen(QWidget):
             actions_layout.addStretch(1)
 
             for button in (
-                self.show_more_button,
                 self.copy_button,
                 self.popout_button,
             ):
