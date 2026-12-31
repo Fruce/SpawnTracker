@@ -1,42 +1,52 @@
 ﻿# Development Decisions
 
-## Confirmed
-1. Python is the programming language.
+## Technology
+1. Python is the application language.
 2. PySide6 is the GUI framework.
-3. Lucide SVG is the icon library.
-4. QSS is used for styling.
-5. JSON is used for persistence.
-6. The application has three main scenes.
-7. There are six selectable maps.
-8. Each recording contains 15 waves.
-9. Each wave allows a maximum of three entries.
-10. Each map has three unique zones.
-11. Each zone can have multiple spawn variants.
-12. Unknown spawn variant is represented by ??.
-13. Entries can be reordered and removed.
-14. Formats A, B and C affect output presentation.
-15. The application supports clipboard copying and pop-out.
-16. Back requires a Save or Cancel decision.
-17. Recording and persistence models live in `src/core/` and use only the
-    Python standard library.
-18. Recording IDs use UUIDs; creation and modification timestamps are ISO 8601
-    UTC strings ending in `Z`.
-19. Recording JSON uses a fixed 15-element waves array, with ordered entry
-    arrays and a maximum of three entries per wave.
-20. Missing or empty JSON files load as empty arrays. Malformed or invalid data
-    raises an error and is not silently replaced.
-21. JSON saves validate first and use atomic file replacement.
-22. SpawnTracker maintains one active recording; Create New requires confirmation
-    before replacement and Edit Existing opens it directly.
-23. Legacy array JSON is readable and saved through the active-recording format,
-    with the original array retained in a backup file during migration.
-24. Format A uses `1. Cliff · Boat` style wave lines.
-25. Format B uses `Wave 1: Cliff, Boat` style wave lines.
-26. Format C uses `1 — Cliff / Boat` style wave lines.
+3. Lucide SVG icons are used for interface icons.
+4. Qt Style Sheets (QSS) provide application styling.
+5. JSON is used for persistent data.
 
-## Pending decisions
-- Exact map definitions.
-- Exact spawn variants.
-- Recording naming and duplicate handling.
-- The final map object schema and its validation, pending authoritative map
-  names, zones, and spawn variants.
+## Application structure
+6. The application has three main scenes: Home, Map Selection, and Wave Editor.
+7. The application maintains one active recording.
+8. A recording is associated with one selected map.
+9. The application supports a separate pop-out recording window.
+
+## Map catalog
+10. Six maps are currently defined in `data/maps.json`.
+11. Each map currently has three defined zones.
+12. Spawn variants are stored separately from zones.
+13. Only confirmed map, zone, and variant information should be added.
+14. An empty variant list means no variants are currently defined for that zone.
+
+## Recording model
+15. Each recording contains exactly 15 waves.
+16. Each wave allows a maximum of three entries.
+17. Entry order is significant.
+18. Recording IDs use UUIDs.
+19. Creation and modification timestamps use ISO 8601 UTC strings ending in `Z`.
+20. The application displays timestamps in the computer's local timezone.
+21. A new recording requires confirmation before replacing the active recording.
+22. Editing opens the active recording directly.
+23. Leaving the editor with unsaved changes requires a Save or Cancel decision.
+
+## Persistence
+24. Recording and persistence models live in `src/core/`.
+25. JSON data is validated before saving.
+26. Writes use atomic file replacement.
+27. Invalid data must not silently overwrite valid data.
+28. Legacy recording arrays remain readable.
+29. The original legacy array is retained in `recordings.legacy-array.json` during migration.
+
+## Output
+30. Formats A, B, and C affect presentation only.
+31. Clipboard copying uses the selected output format.
+32. Home and pop-out use the shared output formatting implementation.
+33. The pop-out supports pinning and expanded wave display.
+
+## Maintenance
+34. Keep the application lightweight and modular.
+35. Preserve established UI behaviour when making changes.
+36. Do not invent map names, zones, or spawn variants.
+37. Update documentation when application behaviour or data definitions change.

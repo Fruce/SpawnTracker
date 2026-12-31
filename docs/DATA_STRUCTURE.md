@@ -1,81 +1,98 @@
 ﻿# Data Structure
 
-The model and JSON repositories are implemented in `src/core/models.py` and
-`src/core/repositories.py`. IDs are stable strings; timestamps are ISO 8601 UTC
-strings ending in `Z`. JSON is UTF-8 and stores one active recording as an object.
+SpawnTracker stores its map catalog and active recording separately as JSON files.
+
+## Map catalog
+
+File: `data/maps.json`
+
+The file contains an array of map objects. Each map has:
+- `id`: stable map identifier.
+- `name`: full display name.
+- `zones`: an array of zone definitions.
+
+Each zone contains:
+- `id`: stable zone identifier.
+- `name`: display name.
+- `spawn_variants`: an array of defined spawn variants.
+
+Each spawn variant contains:
+- `id`: stable variant identifier.
+- `name`: display name.
+
+The catalog currently defines six maps:
+1. The Shores of Vengeance
+2. The Defense of Aoi Village
+3. The Shadows of War
+4. Blood in the Snow
+5. Twilight & Ashes
+6. Blood & Steel
+
+Each map currently has three defined zones. An empty `spawn_variants` array means no variants are currently defined for that zone; it does not establish that no other variants exist.
 
 ## Recording
-Each recording should contain:
-- Unique ID.
-- Map ID.
-- Recording name or title.
-- Creation and modification timestamps.
-- Fifteen waves.
+
+File: `data/recordings.json`
+
+SpawnTracker maintains one active recording. The JSON root is a single object containing:
+
+- `id`: UUID string.
+- `name`: recording name, currently based on the selected map.
+- `map_id`: stable map identifier.
+- `created_at`: ISO 8601 UTC timestamp.
+- `modified_at`: ISO 8601 UTC timestamp.
+- `waves`: array containing exactly 15 waves.
+
+The displayed date is converted from UTC to the computer's local timezone.
 
 ## Wave
-Each wave contains an ordered list of entries. Entry order is preserved when
-serializing and loading.
 
-Maximum entries per wave: 3.
+Each wave contains an ordered `entries` array.
+
+A wave can contain zero to three entries. Array order determines the display order.
 
 ## Entry
-Each entry contains separate `zone_id` and `spawn_variant_id` fields. Both are
-non-empty catalog identifiers, never display names.
 
-Until the UI has a spawn variant selector, entries created from a selected zone
-persist the `unknown` variant ID. The Home screen displays that entry using its
-zone name. This keeps the required variant field separate without inventing
-map-specific variants.
+Each entry contains exactly:
+- `zone_id`
+- `spawn_variant_id`
 
-Recording JSON shape:
+Zone and variant identifiers are stored separately. The `unknown` variant identifier represents an entry where a specific variant has not been selected or established.
 
-```json
-{
-  "id": "UUID string",
-  "name": "Recording name",
-  "map_id": "map identifier",
-  "created_at": "2026-01-01T12:00:00Z",
-  "modified_at": "2026-01-01T12:00:00Z",
-  "waves": [{"entries": [{"zone_id": "zone-id", "spawn_variant_id": "variant-id"}]}]
-}
-```
+Display names are resolved separately from stored identifiers.
 
-The `waves` array always has exactly 15 elements. Each wave has zero to three
-entries. Empty waves are represented by `{"entries": []}`. Array position is
-the wave number (first element is wave 1); no redundant wave number is stored.
+## Output formats
 
-## Map definitions
-Map definitions should be stored separately from recordings.
+Output formatting is handled by `src/core/output.py`.
 
-Each future map object should define:
-- Unique map ID.
-- Display name.
-- Three zones.
-- Available spawn variants for each zone.
+- Format A: numbered entries separated by a middle dot.
+- Format B: `Wave N:` labels with comma-separated zone names.
+- Format C: numbered entries separated by slashes.
 
-`data/maps.json` currently contains an empty array. `JsonMapCatalog` provides
-array persistence without seeding unconfirmed map names, zones, or variants;
-the exact object schema and validation will be finalized with authoritative data.
+Output formatting does not modify persisted recording data.
 
-## Storage
-- data/maps.json: map definitions.
-- data/recordings.json: the single active recording, or an empty array when no recording exists.
+## Storage and validation
 
-Missing or zero-byte files load as no active recording. Legacy JSON arrays are
-accepted for migration and the latest valid array entry becomes the active
-recording. Invalid JSON or invalid recording contents raise `PersistenceError`.
-Saves validate the recording and use a temporary file followed by atomic
-replacement, so invalid input does not overwrite existing data.
+The recording model is implemented in `src/core/models.py`.
+JSON persistence is implemented in `src/core/repositories.py`.
 
-## Important
-Zone and spawn variant must remain separate fields.
-Display names should not be used as permanent identifiers.
-Output formatting must not alter stored recording data.
+Persistence behaviour:
+- Missing or empty files load as no active recording.
+- Invalid JSON and invalid recording contents raise `PersistenceError`.
+- Recording data is validated before saving.
+- Writes use a temporary file followed by atomic replacement.
+- Legacy recording arrays remain readable.
+- On migration from a legacy array, the original is backed up as `recordings.legacy-array.json`.
+- Only one active recording is permitted.
 
-## Migration from Legacy Array Format
-Recordings JSON previously stored recordings as arrays. The legacy format is
-accepted by `load_all()` and `load_active()`. Saving creates the new object
-format containing exactly one active recording. Before the first migration
-save, the repository copies a legacy array to `recordings.legacy-array.json`.
-This backup is created only once, so existing legacy recordings remain
-recoverable while the active file contains only the active recording.
+`JsonMapCatalog` provides JSON array storage for map definitions.
+
+## Important rules
+
+- A recording always contains exactly 15 waves.
+- A wave cannot contain more than three entries.
+- Entry order must be preserved.
+- Zone IDs and spawn variant IDs must remain separate.
+- Display names must not be used as permanent identifiers.
+- Output formatting must not alter stored data.
+- Existing recordings must not be silently overwritten.

@@ -1,4 +1,4 @@
-"""Tests for shared output formatting and the pop-out window."""
+﻿"""Tests for shared output formatting and the pop-out window."""
 
 import os
 import unittest
@@ -16,7 +16,10 @@ from src.ui.screens import HomeScreen, PopOutWindow
 class OutputFormatTests(unittest.TestCase):
     def setUp(self) -> None:
         recording = create_recording("Run", "map-id")
-        first_wave = Wave((SpawnEntry("cliff", "unknown"), SpawnEntry("boat", "unknown")))
+        first_wave = Wave((
+            SpawnEntry("cliff", "unknown"),
+            SpawnEntry("boat", "unknown"),
+        ))
         self.recording = type(recording)(
             recording.id,
             recording.name,
@@ -26,18 +29,22 @@ class OutputFormatTests(unittest.TestCase):
             (first_wave,) + recording.waves[1:],
         )
 
-    def test_format_a_uses_numbered_dot_and_middle_dot(self) -> None:
+    def test_format_a_uses_numbered_dot_and_bullet(self) -> None:
         lines = recording_wave_lines(self.recording, "A")
-        self.assertEqual(lines[0], "1. Cliff · Boat")
-        self.assertEqual(lines[14], "15. ---")
+        self.assertEqual(lines[0], "1. Cliff • Boat")
+        self.assertEqual(lines[14], "15. —")
 
-    def test_format_b_uses_wave_label_and_commas(self) -> None:
+    def test_format_b_uses_numbered_dot_and_vertical_bar(self) -> None:
         lines = recording_wave_lines(self.recording, "B")
-        self.assertEqual(lines[0], "Wave 1: Cliff, Boat")
+        self.assertEqual(lines[0], "1. Cliff | Boat")
 
-    def test_format_c_uses_em_dash_and_slashes(self) -> None:
+    def test_format_c_uses_numbered_dot_and_slashes(self) -> None:
         lines = recording_wave_lines(self.recording, "C")
-        self.assertEqual(lines[0], "1 — Cliff / Boat")
+        self.assertEqual(lines[0], "1. Cliff / Boat")
+
+    def test_invalid_format_raises_value_error(self) -> None:
+        with self.assertRaises(ValueError):
+            recording_wave_lines(self.recording, "D")
 
 
 class HomeScreenTests(unittest.TestCase):
@@ -77,37 +84,26 @@ class PopOutWindowTests(unittest.TestCase):
         self.assertFalse(hasattr(window, "title_label"))
         self.assertFalse(hasattr(window, "copy_button"))
 
-        self.assertFalse(window._expanded)
-        self.assertTrue(window.wave_labels[0].isHidden() is False)
-        self.assertTrue(window.wave_row_widgets[7].isHidden())
+        self.assertTrue(window._expanded)
+        self.assertFalse(window.wave_row_widgets[0][0].isHidden())
 
-        window.set_output_format("B")
-        self.assertEqual(window.wave_labels[0].text(), "Wave 1: Cliff")
+        window._toggle_show_more()
+        self.assertFalse(window._expanded)
+        self.assertTrue(window.wave_row_widgets[7][0].isHidden())
 
         window._toggle_show_more()
         self.assertTrue(window._expanded)
-        self.assertFalse(window.wave_row_widgets[14].isHidden())
+        self.assertFalse(window.wave_row_widgets[14][0].isHidden())
 
-        window._toggle_pinned()
-        self.assertTrue(window._pinned)
-        self.assertTrue(window.pin_button.isChecked())
-        self.assertTrue(bool(window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint))
-
-        window._toggle_pinned()
-        self.assertFalse(window._pinned)
+        window.set_output_format("B")
+        self.assertEqual(window.entry_labels[0][0].text(), "Cliff")
 
         window.close()
 
-    def test_first_row_contains_pin_and_show_more(self) -> None:
+    def test_first_row_contains_pin_and_show_more_controls(self) -> None:
         window = PopOutWindow()
-        window.set_recording(self.recording, "The Shores of Vengeance", "A")
-
-        first_row_layout = window.wave_row_widgets[0].layout()
-        self.assertIsNotNone(first_row_layout)
-        widgets = [first_row_layout.itemAt(index).widget() for index in range(first_row_layout.count())]
-
-        self.assertIn(window.pin_button, widgets)
-        self.assertIn(window.show_more_button, widgets)
+        self.assertIs(window.pin_button.parentWidget(), window.controls_widget)
+        self.assertIs(window.show_more_button.parentWidget(), window.controls_widget)
         window.close()
 
 

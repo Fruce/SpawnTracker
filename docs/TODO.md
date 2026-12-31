@@ -1,44 +1,46 @@
-﻿# Development Progress
+﻿# Development Status
 
-## Phase 1 - Foundation
-- [ ] Create Python virtual environment.
-- [ ] Install PySide6.
-- [x] Establish application entry point.
-- [x] Create main application window.
-- [x] Implement scene navigation.
+## Application
+- [x] Python and PySide6 application foundation.
+- [x] Main window and three-scene navigation.
+- [x] Home screen with recording list and Show More behaviour.
+- [x] Map selection screen.
+- [x] Wave editor.
+- [x] Dark theme and gold-accent styling.
+- [x] Application logo and SVG icon integration.
+- [x] Native window title and application icon.
 
-## Phase 2 - Data
-- [ ] Define six map configurations.
-- [ ] Define zones and spawn variants.
-- [x] Implement recording model.
-- [x] Implement JSON loading and saving.
-- [x] Add built-in `unittest` coverage for model and persistence behavior.
-- [x] Prepare empty map catalog JSON persistence without inventing map data.
+## Map catalog
+- [x] Six map definitions.
+- [x] Three zones defined for each map.
+- [x] Confirmed spawn variant definitions stored separately from zones.
+- [x] Blood & Steel zones: Camp, Cliff, and Island.
 
-## Phase 3 - User Interface
-- [x] Compact homepage aligned with the supplied preview, including 3/15 Show
-  More behavior, row-1 controls, and subtle row fades.
-- [x] Map selection with six vertical, hover-highlighted placeholders and a
-  scene-sized fixed window.
-- [x] Compact wave editor matching the supplied reference sizing and alignment.
-- [ ] Spawn variant selection.
+## Recording
+- [x] Recording creation and editing.
+- [x] Fifteen waves per recording.
+- [x] Maximum of three entries per wave.
 - [x] Entry reordering and removal.
-- [x] Save all 15 waves to JSON and show their ordered entries on Home.
-- [x] Unsaved changes Save/Cancel prompt on Back.
-- [x] Edit the one active recording directly, without a recording-selection dialog.
-- [x] Create New requires confirmation before replacing the active recording.
+- [x] JSON persistence.
+- [x] Save and Cancel handling for unsaved changes.
+- [x] Confirmation before replacing the active recording.
+- [x] Modification timestamps.
+- [x] Legacy recording format compatibility and backup.
 
-## Phase 4 - Output
-- [x] Define format A.
-- [x] Define format B.
-- [x] Define format C.
+## Output
+- [x] Format A.
+- [x] Format B.
+- [x] Format C.
 - [x] Clipboard integration.
-- [x] Pop-out overlay with pin and Show More.
+- [x] Pop-out window.
+- [x] Pop-out pinning and expanded view.
 
-## Phase 5 - Finishing
-- [ ] Styling and icon integration.
-- [ ] Testing.
-- [ ] Windows executable packaging.
+## Maintenance
+- [x] Automated model and persistence tests.
+- [x] Automated output and UI tests.
+- [ ] Final manual testing on the target Windows environment.
+- [ ] Windows executable packaging and release verification.
 
-Run the data tests from the project root with
-`python -m unittest discover -s tests`.
+## Future work
+- Review whether additional spawn variants need to be added as they are confirmed.
+- Avoid changing established UI behaviour without a specific requirement.
