@@ -34,7 +34,7 @@ def recording_wave_lines(recording: Recording, output_format: str) -> tuple[str,
                 zone_display_name(entry.zone_id)
                 for entry in wave.entries
             ]
-            detail = ", ".join(names) if names else "—"
+            detail = " | ".join(names) if names else "—"
 
         else:
             names = [

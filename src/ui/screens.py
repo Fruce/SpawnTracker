@@ -10,6 +10,7 @@ from pathlib import Path
 
 import ctypes
 from ctypes import wintypes
+from turtle import title
 
 from PySide6.QtCore import QDate, QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QMouseEvent, QFont, QFontMetrics
@@ -336,6 +337,7 @@ class PopOutWindow(QWidget):
 
         self.wave_labels: list[QLabel] = []
         self.wave_row_widgets: list[list[QLabel]] = []
+        self.separator_labels: list[QLabel] = []
 
         self._build_rows(icon_dir)
         root.addLayout(self.grid, 1)
@@ -357,7 +359,12 @@ class PopOutWindow(QWidget):
 
         for index in range(15):
             number = index + 1
-            shade = "#111820" if index % 2 == 0 else "#0e131a"
+            is_boss_wave = number in {3, 6, 9, 12, 15}
+            shade = (
+                "#1e1d1a"
+                if is_boss_wave
+                else "#111820" if index % 2 == 0 else "#0e131a"
+            )
 
             cells: list[QLabel] = []
 
@@ -373,11 +380,12 @@ class PopOutWindow(QWidget):
             # Three entries with fixed separator columns.
             for column in range(3):
                 if column:
-                    separator = QLabel("|")
+                    separator = QLabel("•")
                     separator.setAlignment(Qt.AlignmentFlag.AlignCenter)
                     self.grid.addWidget(
                         separator, index, column * 2
                     )
+                    self.separator_labels.append(separator)
                     cells.append(separator)
 
                 entry = QLabel("—")
@@ -399,7 +407,8 @@ class PopOutWindow(QWidget):
                 cell.setMinimumHeight(30)
                 cell.setStyleSheet(
                     f"background-color: {shade};"
-                    "padding: 2px 5px;"
+                    + ("color: #f5c26b;" if is_boss_wave else "")
+                    + "padding: 2px 5px;"
                 )
 
             self.wave_labels.append(cells[2])
@@ -459,6 +468,16 @@ class PopOutWindow(QWidget):
         self._render_recording()
 
     def _render_recording(self) -> None:
+        separators = {
+            "A": "•",
+            "B": "|",
+            "C": "/",
+        }
+        separator = separators.get(self._output_format, "•")
+
+        for label in self.separator_labels:
+            label.setText(separator)
+
         for wave_index, row in enumerate(self.entry_labels):
             entries = (
                 self._recording.waves[wave_index].entries
@@ -472,14 +491,18 @@ class PopOutWindow(QWidget):
                     entry = entries[column]
                     zone = zone_display_name(entry.zone_id)
 
-                    if entry.spawn_variant_id.casefold() == "unknown":
+                    # Format B deliberately excludes all subzones.
+                    if self._output_format == "B":
                         text = zone
+
+                    elif entry.spawn_variant_id.casefold() == "unknown":
+                        text = zone
+
                     else:
                         variant = entry.spawn_variant_id.replace(
                             "-", " "
                         ).title()
 
-                        # Avoid repeating the zone name.
                         variant = re.sub(
                             rf"\b{re.escape(zone)}\b",
                             "",
@@ -488,7 +511,10 @@ class PopOutWindow(QWidget):
                         )
                         variant = " ".join(variant.split())
 
-                        text = f"{zone} ({variant})"
+                        text = (
+                            f"{zone} ({variant})"
+                            if variant else zone
+                        )
                 else:
                     text = "—"
 
@@ -770,6 +796,16 @@ class HomeScreen(QWidget):
         card.setObjectName("recordingRow")
         card.setFixedHeight(Metrics.ROW_HEIGHT)
 
+        is_boss_wave = number in {3, 6, 9, 12, 15}
+        row_shade = (
+            "#1e1d1a"
+            if is_boss_wave
+            else "#111820" if number % 2 == 1 else "#0e131a"
+        )
+        card.setStyleSheet(
+            f"QFrame#recordingRow {{ background-color: {row_shade}; }}"
+        )
+
         stack = QStackedLayout(card)
         stack.setContentsMargins(Metrics.ROW_GAP, 0, 0, Metrics.ROW_GAP)
         stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
@@ -786,13 +822,23 @@ class HomeScreen(QWidget):
         number_label.setObjectName("recordingNumber")
         number_label.setFixedWidth(20)
 
+        if is_boss_wave:
+            number_label.setStyleSheet("color: #f5c26b;")
+
         title = QLabel("—")
         title.setObjectName("recordingTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        if number in (1, 7):
+        title.setStyleSheet(
+            "font-weight: normal;"
+            + (" color: #f5c26b;" if is_boss_wave else "")
+        )
+
+        if is_boss_wave:
+            title.setStyleSheet("color: #f5c26b;")
+        if number == 7:
             blur = QGraphicsBlurEffect(title)
             blur.setBlurRadius(1.5)
-            blur.setEnabled(number == 1 or not self.expanded)
+            blur.setEnabled(not self.expanded)
             title.setGraphicsEffect(blur)
 
         line_layout.addWidget(title, 0, 0)
@@ -890,7 +936,6 @@ class HomeScreen(QWidget):
         if self._current_recording is None:
             for index, label in enumerate(self.wave_detail_labels):
                 label.setText("–")
-                label.setToolTip(f"Wave {index + 1}: ---")
             return
         lines = recording_wave_lines(self._current_recording, self._output_format)
         for index, (label, line) in enumerate(zip(self.wave_detail_labels, lines, strict=True)):
@@ -900,7 +945,6 @@ class HomeScreen(QWidget):
             display_line = re.sub(r"^\d+\.\s*", "", line)
 
             label.setText(display_line)
-            label.setToolTip(f"Wave {index + 1}: {line}")
 
     def _set_output_format(self, output_format: str) -> None:
         self._output_format = output_format.upper()
