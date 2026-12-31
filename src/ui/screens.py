@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -711,6 +712,7 @@ class WaveEditorScreen(QWidget):
         self._wave_entries: dict[int, list[tuple[str, str] | None]] = {}
         self._original_snapshot = tuple((None, None, None) for _ in range(15))
         self._available_zones: tuple[str, ...] = ()
+        self._zone_catalog: dict[str, dict] = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -927,37 +929,80 @@ class WaveEditorScreen(QWidget):
         return row
 
     def set_placeholder_map(self, map_name: str) -> None:
-        # The catalog is not connected yet; keep the selected placeholder in context.
+        """Load the selected map's zones from the JSON catalog."""
+        catalog_path = Path(__file__).resolve().parents[2] / "data" / "maps.json"
+
+        try:
+            with catalog_path.open("r", encoding="utf-8-sig") as file:
+                maps = json.load(file)
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Could not load map catalog: {error}") from error
+
+        selected_map = next(
+            (map_data for map_data in maps if map_data["name"] == map_name),
+            None,
+        )
+
+        if selected_map is None:
+            raise ValueError(f"Map not found in catalog: {map_name}")
+
         self.zones_panel.setToolTip(map_name)
         self._wave_entries.clear()
         self.wave_selector.setCurrentIndex(0)
-        has_zone_catalog = map_name == "The Shores of Vengeance"
-        self._available_zones = ("CLIFF", "BEACH", "BOAT") if has_zone_catalog else ()
-        labels = self._available_zones or tuple(
-            f"Zone placeholder {number}" for number in range(1, 4)
+
+        self._zone_catalog = {
+            zone["id"]: zone
+            for zone in selected_map["zones"]
+        }
+
+        self._available_zones = tuple(
+            zone["name"].upper()
+            for zone in selected_map["zones"]
         )
-        for button, name in zip(self.zone_buttons, labels, strict=True):
+
+        for button, name in zip(
+            self.zone_buttons,
+            self._available_zones,
+            strict=True,
+        ):
             button.setText(name)
+
         self._render_entries()
 
     def load_recording(self, recording: Recording) -> None:
-        """Load the saved waves into the three visible slots for each wave."""
-        known_zones = {"cliff": "CLIFF", "beach": "BEACH", "boat": "BOAT"}
+        """Load saved waves using the selected map's catalog names."""
         self._wave_entries = {}
+
         for wave_index, wave in enumerate(recording.waves):
             loaded: list[tuple[str, str] | None] = []
+
             for entry in wave.entries:
-                zone = known_zones.get(
-                    entry.zone_id, entry.zone_id.replace("-", " ").upper()
-                )
-                variant = (
-                    ""
-                    if entry.spawn_variant_id.casefold() == "unknown"
-                    else entry.spawn_variant_id.replace("-", " ").title()
-                )
+                zone_data = self._zone_catalog.get(entry.zone_id)
+
+                if zone_data is not None:
+                    zone = zone_data["name"].upper()
+                    variants = zone_data.get("spawn_variants", [])
+                    variant_data = next(
+                        (
+                            item for item in variants
+                            if item["id"] == entry.spawn_variant_id
+                        ),
+                        None,
+                    )
+                    variant = variant_data["name"] if variant_data else ""
+                else:
+                    zone = entry.zone_id.replace("-", " ").upper()
+                    variant = (
+                        ""
+                        if entry.spawn_variant_id.casefold() == "unknown"
+                        else entry.spawn_variant_id.replace("-", " ").title()
+                    )
+
                 loaded.append((zone, variant))
+
             loaded.extend([None] * (3 - len(loaded)))
             self._wave_entries[wave_index] = loaded
+
         self.wave_selector.setCurrentIndex(0)
         self._original_snapshot = self._wave_snapshot()
         self._render_entries()
@@ -1008,12 +1053,45 @@ class WaveEditorScreen(QWidget):
             button.setEnabled(bool(self._available_zones) and has_empty_slot)
 
     def _add_zone(self, zone_name: str) -> None:
+        """Open a subzone menu when multiple confirmed variants exist."""
         if zone_name not in self._available_zones:
             return
+
         entries = self._current_entries()
+        if not any(entry is None for entry in entries):
+            return
+
+        zone_id = _catalog_identifier(zone_name)
+        zone_data = self._zone_catalog.get(zone_id)
+
+        if zone_data is None:
+            return
+
+        variants = zone_data.get("spawn_variants", [])
+
+        if len(variants) > 1:
+            menu = QMenu(self)
+
+            for variant in variants:
+                action = menu.addAction(variant["name"])
+                action.triggered.connect(
+                    lambda checked=False, selected=variant["name"]:
+                    self._add_zone_entry(zone_name, selected)
+                )
+
+            menu.exec(QCursor.pos())
+            return
+
+        self._add_zone_entry(zone_name, "")
+
+
+    def _add_zone_entry(self, zone_name: str, variant_name: str) -> None:
+        """Add a zone and optional subzone to the first empty entry slot."""
+        entries = self._current_entries()
+
         for index, entry in enumerate(entries):
             if entry is None:
-                entries[index] = (zone_name, "")
+                entries[index] = (zone_name, variant_name)
                 self._render_entries()
                 return
 

@@ -1,1 +1,194 @@
-﻿[]
+﻿[
+  {
+    "id": "the-shores-of-vengeance",
+    "name": "The Shores of Vengeance",
+    "zones": [
+      {
+        "id": "beach",
+        "name": "Beach",
+        "spawn_variants": []
+      },
+      {
+        "id": "cliff",
+        "name": "Cliff",
+        "spawn_variants": [
+          {
+            "id": "hut-cliff",
+            "name": "Hut Cliff"
+          },
+          {
+            "id": "forest-cliff",
+            "name": "Forest Cliff"
+          }
+        ]
+      },
+      {
+        "id": "boat",
+        "name": "Boat",
+        "spawn_variants": []
+      }
+    ]
+  },
+  {
+    "id": "the-defense-of-aoi-village",
+    "name": "The Defense of Aoi Village",
+    "zones": [
+      {
+        "id": "farm",
+        "name": "Farm",
+        "spawn_variants": [
+            {
+            "id": "farm-left",
+            "name": "Farm Left"
+            },
+            {
+            "id": "farm-right",
+            "name": "Farm Right"
+            }
+        ]
+      },
+      {
+        "id": "villa",
+        "name": "Villa",
+        "spawn_variants": []
+      },
+      {
+        "id": "stable",
+        "name": "Stable",
+        "spawn_variants": []
+      }
+    ]
+  },
+  {
+    "id": "the-shadows-of-war",
+    "name": "The Shadows of War",
+    "zones": [
+      {
+        "id": "stable",
+        "name": "Stable",
+        "spawn_variants": []
+      },
+      {
+        "id": "barracks",
+        "name": "Barracks",
+        "spawn_variants": [
+          {
+            "id": "barracks-left",
+            "name": "Barracks Left"
+          },
+          {
+            "id": "barracks-middle",
+            "name": "Barracks Middle"
+          },
+          {
+            "id": "barracks-right",
+            "name": "Barracks Right"
+          }
+        ]
+      },
+      {
+        "id": "dojo",
+        "name": "Dojo",
+        "spawn_variants": [
+          {
+            "id": "dojo-middle",
+            "name": "Dojo Middle"
+          },
+          {
+            "id": "dojo-right",
+            "name": "Dojo Right"
+          },
+          {
+            "id": "dojo-deep",
+            "name": "Dojo Deep"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blood-in-the-snow",
+    "name": "Blood in the Snow",
+    "zones": [
+      {
+        "id": "outpost",
+        "name": "Outpost",
+        "spawn_variants": []
+      },
+      {
+        "id": "camp",
+        "name": "Camp",
+        "spawn_variants": []
+      },
+      {
+        "id": "mine",
+        "name": "Mine",
+        "spawn_variants": []
+      }
+    ]
+  },
+  {
+    "id": "twilight-and-ashes",
+    "name": "Twilight & Ashes",
+    "zones": [
+      {
+        "id": "lighthouse",
+        "name": "Lighthouse",
+        "spawn_variants": [
+          {
+            "id": "lighthouse-top",
+            "name": "Lighthouse Top"
+          },
+          {
+            "id": "lighthouse-mid",
+            "name": "Lighthouse Mid"
+          },
+          {
+            "id": "lighthouse-bottom",
+            "name": "Lighthouse Bottom"
+          }
+        ]
+      },
+      {
+        "id": "ledge",
+        "name": "Ledge",
+        "spawn_variants": [
+          {
+            "id": "ledge-top",
+            "name": "Ledge Top"
+          },
+          {
+            "id": "ledge-bottom",
+            "name": "Ledge Bottom"
+          }
+        ]
+      },
+      {
+        "id": "obelisk",
+        "name": "Obelisk",
+        "spawn_variants": []
+      }
+    ]
+  },
+  {
+    "id": "blood-and-steel",
+    "name": "Blood & Steel",
+    "zones": [
+      {
+        "id": "zone-1",
+        "name": "Zone 1",
+        "spawn_variants": []
+      },
+      {
+        "id": "zone-2",
+        "name": "Zone 2",
+        "spawn_variants": []
+      },
+      {
+        "id": "zone-3",
+        "name": "Zone 3",
+        "spawn_variants": []
+      }
+    ]
+  }
+]
