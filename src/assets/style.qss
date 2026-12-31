@@ -138,8 +138,11 @@ QFrame#editorPanelRight { background: @WINDOW@; }
 QFrame#editorPanelLeft { background: #090c10; }
 QLabel#editorHeading, QLabel#entryNumber, QLabel#entryZone { color: @TEXT@; }
 QLabel#editorHeading { font-size: @EDITOR_HEADER_FONT_SIZE@; }
-QLabel#entryVariant { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
-QFrame#entryRow {
+QLabel#entryVariant {
+    color: @TEXT@;
+    font-size: @BODY_FONT_SIZE@;
+    font-weight: 400;
+}QFrame#entryRow {
     background: #090c10;
     border: 0;
     border-radius: @PANEL_RADIUS@;
