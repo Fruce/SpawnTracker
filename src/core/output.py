@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from .models import Recording
 
-
 def zone_display_name(zone_id: str) -> str:
     """Return the established display label for a zone identifier."""
     known_zones = {"cliff": "Cliff", "beach": "Beach", "boat": "Boat"}
@@ -19,6 +18,8 @@ def entry_display_name(zone_id: str, spawn_variant_id: str) -> str:
     return spawn_variant_id.replace("-", " ").title()
 
 
+
+
 def recording_wave_lines(recording: Recording, output_format: str) -> tuple[str, ...]:
     """Generate the visible wave lines for output formats A, B, and C."""
     normalized_format = output_format.upper()
@@ -26,24 +27,23 @@ def recording_wave_lines(recording: Recording, output_format: str) -> tuple[str,
         raise ValueError("output format must be A, B, or C")
 
     lines: list[str] = []
+
     for index, wave in enumerate(recording.waves, start=1):
-        names = [
-            entry_display_name(entry.zone_id, entry.spawn_variant_id)
-            for entry in wave.entries
-        ]
-        detail = (
-            " · ".join(names)
-            if names and normalized_format == "A"
-            else ", ".join(names)
-            if names and normalized_format == "B"
-            else " / ".join(names)
-            if names
-            else "---"
-        )
-        if normalized_format == "A":
-            lines.append(f"{index}. {detail}")
-        elif normalized_format == "B":
-            lines.append(f"Wave {index}: {detail}")
+        if normalized_format == "B":
+            names = [
+                zone_display_name(entry.zone_id)
+                for entry in wave.entries
+            ]
+            detail = ", ".join(names) if names else "—"
+
         else:
-            lines.append(f"{index} — {detail}")
+            names = [
+                entry_display_name(entry.zone_id, entry.spawn_variant_id)
+                for entry in wave.entries
+            ]
+            separator = " • " if normalized_format == "A" else " / "
+            detail = separator.join(names) if names else "—"
+
+        lines.append(f"{index}. {detail}")
+
     return tuple(lines)

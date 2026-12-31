@@ -10,7 +10,12 @@ QLabel#homeDate, QLabel#homeTitle { color: @TEXT@; font-weight: 400; }
 QLabel#homeDate { color: @GOLD@; font-size: 14px; letter-spacing: 0.4px; }
 QLabel#mutedLabel { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
 QLabel#recordingNumber { color: @TEXT@; font-weight: 400; }
-QLabel#recordingTitle { color: @TEXT@; font-weight: 600; }
+QLabel#recordingTitle {
+    color: @TEXT@;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
 QLabel#recordingDetails { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
 QLabel#pageTitle {
     color: @TEXT@;
@@ -170,15 +175,16 @@ QPushButton#entryArrow {
     border-radius: 0;
 }
 QPushButton#entryRemoveControl {
-    min-width: 24px;
-    max-width: 24px;
-    min-height: 24px;
-    max-height: 24px;
+    min-width: 32px;
+    max-width: 32px;
+    min-height: 32px;
+    max-height: 32px;
     padding: 0;
     background: transparent;
     border: 0;
     border-radius: @PANEL_RADIUS@;
 }
+
 QPushButton#entryRemoveControl:hover {
     background: transparent;
     border: 0;
