@@ -1,3 +1,4 @@
+
 """Launch the SpawnTracker desktop application."""
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ def main() -> int:
 
     window = MainWindow()
     window.show()
+
     return app.exec()
 
 

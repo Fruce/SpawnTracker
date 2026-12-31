@@ -368,6 +368,7 @@ class HomeScreen(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        self.expanded = False
         self._output_format = "A"
         self._current_recording: Recording | None = None
         self._current_map_name = ""
@@ -452,8 +453,8 @@ class HomeScreen(QWidget):
         row_layout.setSpacing(Metrics.ROW_GAP)
         for number in range(1, Metrics.TOTAL_RECORDING_ROWS + 1):
             row = self._recording_row(number, icon_dir, with_actions=(number == 1))
-            row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)
             row_layout.addWidget(row)
+            row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)            
             self.recording_rows.append(row)
         scroll.setWidget(row_container)
         recordings.addWidget(scroll)
@@ -1039,7 +1040,42 @@ class WaveEditorScreen(QWidget):
         wave_index = self.wave_selector.currentIndex()
         return self._wave_entries.setdefault(wave_index, [None, None, None])
 
+    
     def _render_entries(self, *_args) -> None:
+        entries = self._current_entries()
+
+        for index, (row, entry) in enumerate(
+            zip(self.entry_rows, entries, strict=True)
+        ):
+            row.zone_label.setText(
+                entry[0] if entry is not None else "---"
+            )
+
+            variant_label = ""  
+            if entry is not None:
+                zone_id = _catalog_identifier(entry[0])
+                zone_data = self._zone_catalog.get(zone_id, {})
+                variants = zone_data.get("spawn_variants", [])
+
+                if variants:
+                    variant_label = entry[1] if entry[1] else "??"
+
+            row.variant_label.setText(variant_label)
+            row.set_has_entry(entry is not None)
+
+            row.up_button.setEnabled(entry is not None and index > 0)
+            row.down_button.setEnabled(
+                entry is not None and index < len(entries) - 1
+            )
+            row.remove_button.setEnabled(entry is not None)
+
+        has_empty_slot = any(entry is None for entry in entries)
+
+        for button in self.zone_buttons:
+            button.setEnabled(
+                bool(self._available_zones) and has_empty_slot
+            )
+
         entries = self._current_entries()
         for index, (row, entry) in enumerate(zip(self.entry_rows, entries, strict=True)):
             row.zone_label.setText(entry[0] if entry is not None else "---")
@@ -1052,8 +1088,9 @@ class WaveEditorScreen(QWidget):
         for button in self.zone_buttons:
             button.setEnabled(bool(self._available_zones) and has_empty_slot)
 
+
     def _add_zone(self, zone_name: str) -> None:
-        """Open a subzone menu when multiple confirmed variants exist."""
+        """Open a subzone menu when the selected zone has subzones."""
         if zone_name not in self._available_zones:
             return
 
@@ -1069,7 +1106,7 @@ class WaveEditorScreen(QWidget):
 
         variants = zone_data.get("spawn_variants", [])
 
-        if len(variants) > 1:
+        if variants:
             menu = QMenu(self)
 
             for variant in variants:
@@ -1079,10 +1116,83 @@ class WaveEditorScreen(QWidget):
                     self._add_zone_entry(zone_name, selected)
                 )
 
-            menu.exec(QCursor.pos())
+            menu.addSeparator()
+            unknown_action = menu.addAction("??")
+            unknown_action.triggered.connect(
+                lambda checked=False:
+                self._add_zone_entry(zone_name, "")
+            )
+
+
+            # Slightly more compact menu styling.
+            menu.setMinimumWidth(165)
+            menu.setStyleSheet("""
+                QMenu {
+                    padding: 4px;
+                    font-size: 13px;
+                }
+                QMenu::item {
+                    padding: 7px 12px;
+                    min-height: 22px;
+                }
+                QMenu::separator {
+                    height: 1px;
+                    margin: 4px 6px;
+                }
+            """)
+
+
+            menu.ensurePolished()
+            menu_size = menu.sizeHint()
+
+            # Mouse position determines horizontal placement.
+            cursor_pos = QCursor.pos()
+
+            # Zone button determines vertical alignment.
+            zone_button = next(
+                (button for button in self.zone_buttons
+                if button.text() == zone_name),
+                None,
+            )
+
+            if zone_button is not None:
+                zone_center = zone_button.mapToGlobal(
+                    QPoint(0, zone_button.height() // 2)
+                )
+                y = zone_center.y() - menu_size.height() // 2
+            else:
+                y = cursor_pos.y() - menu_size.height() // 2
+
+            # Place popup immediately to the left of the click.
+            x = cursor_pos.x() - menu_size.width() - 4
+
+            screen = QApplication.screenAt(cursor_pos)
+            if screen is not None:
+                bounds = screen.availableGeometry()
+                x = max(bounds.left(), x)
+                y = max(
+                    bounds.top(),
+                    min(y, bounds.bottom() - menu_size.height() + 1),
+                )
+
+            menu.exec(QPoint(x, y))
+
+
+
+            screen = QApplication.screenAt(cursor_pos)
+            if screen is not None:
+                bounds = screen.availableGeometry()
+                x = max(bounds.left(), x)
+                y = max(
+                    bounds.top(),
+                    min(y, bounds.bottom() - menu_size.height() + 1),
+                )
+
+            menu.exec(QPoint(x, y))
             return
 
         self._add_zone_entry(zone_name, "")
+
 
 
     def _add_zone_entry(self, zone_name: str, variant_name: str) -> None:

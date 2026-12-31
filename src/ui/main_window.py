@@ -146,16 +146,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(self.HOME)
 
     def show_map_selection(self) -> None:
-        if self.recordings:
-            answer = QMessageBox.question(
-                self,
-                "Create New Recording",
-                "Creating a new recording will replace the saved recording. Continue?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
+
         self.stack.setCurrentIndex(self.MAP_SELECTION)
         self.setFixedSize(Metrics.WINDOW_WIDTH, self.map_selection_screen.sizeHint().height())
 

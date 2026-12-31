@@ -144,10 +144,16 @@ QFrame#entryRow {
     border: 0;
     border-radius: @PANEL_RADIUS@;
 }
-QFrame#entryRow[hasEntry="true"] { background: @CARD@; }
+
+QFrame#entryRow[hasEntry="true"] {
+    background: @CARD@;
+    border: 1px solid #83cfff;
+    border-radius: @PANEL_RADIUS@;
+}
+
 QFrame#entryRow[hasEntry="true"]:hover {
     background: @HOVER_LIGHT@;
-    border: 0;
+    border: 1px solid #83cfff;
     border-radius: @PANEL_RADIUS@;
 }
 QPushButton#entryArrow {
