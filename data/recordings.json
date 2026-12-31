@@ -1,22 +1,22 @@
 {
-  "id": "43afdfa7-6edb-41b5-a8c2-6809e7235b5b",
+  "id": "73a4ecae-d917-4469-ba49-a9c9a2a4846d",
   "name": "The Shores of Vengeance",
   "map_id": "the-shores-of-vengeance",
-  "created_at": "2026-12-30T21:03:42Z",
-  "modified_at": "2026-12-30T21:04:55Z",
+  "created_at": "2026-12-31T15:28:33Z",
+  "modified_at": "2026-12-31T15:32:47Z",
   "waves": [
     {
       "entries": [
         {
           "zone_id": "cliff",
-          "spawn_variant_id": "unknown"
+          "spawn_variant_id": "hut-cliff"
         },
         {
           "zone_id": "beach",
           "spawn_variant_id": "unknown"
         },
         {
-          "zone_id": "boat",
+          "zone_id": "beach",
           "spawn_variant_id": "unknown"
         }
       ]
@@ -24,11 +24,11 @@
     {
       "entries": [
         {
-          "zone_id": "cliff",
+          "zone_id": "beach",
           "spawn_variant_id": "unknown"
         },
         {
-          "zone_id": "boat",
+          "zone_id": "beach",
           "spawn_variant_id": "unknown"
         },
         {
@@ -38,31 +38,148 @@
       ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
-      "entries": []
+      "entries": [
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        },
+        {
+          "zone_id": "beach",
+          "spawn_variant_id": "unknown"
+        }
+      ]
     },
     {
       "entries": []

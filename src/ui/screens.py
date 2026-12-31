@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import json
+from logging import root
 import re
 from datetime import datetime
 from pathlib import Path
 
+import ctypes
+from ctypes import wintypes
+from turtle import title
+
 from PySide6.QtCore import QDate, QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QIcon
+from PySide6.QtGui import QColor, QCursor, QIcon, QMouseEvent, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -24,10 +30,15 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QApplication,
+    QGridLayout,
+    QStackedLayout,
+    QGraphicsOpacityEffect,
+    QGridLayout, 
+    QScrollArea
 )
 
 from ..core.models import Recording, SpawnEntry, Wave
-from ..core.output import recording_wave_lines
+from ..core.output import recording_wave_lines, zone_display_name
 from .theme import Metrics
 
 
@@ -228,6 +239,7 @@ def _separator(vertical: bool = False, accent: bool = False) -> QFrame:
     return line
 
 
+
 class PopOutWindow(QWidget):
     """Compact independently movable recording view."""
 
@@ -238,13 +250,14 @@ class PopOutWindow(QWidget):
         self.setWindowTitle("SpawnTracker Pop-out")
         self.setWindowFlag(Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setMinimumSize(300, 260)
-        self.resize(360, 300)
+
+        self.setMinimumSize(170, 44)
+        self.resize(360, 580)
 
         self._recording: Recording | None = None
         self._map_name = ""
         self._output_format = "A"
-        self._expanded = False
+        self._expanded = True
         self._pinned = False
 
         root = QVBoxLayout(self)
@@ -252,53 +265,199 @@ class PopOutWindow(QWidget):
         root.setSpacing(2)
 
         icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
-        self.pin_button = QToolButton()
+
+        # Pin button.
+        # Floating controls.
+        self.controls_widget = QWidget(self)
+        self.controls_widget.setStyleSheet("background: transparent;")
+
+        controls_layout = QHBoxLayout(self.controls_widget)
+        controls_layout.setContentsMargins(2, 2, 2, 2)
+        controls_layout.setSpacing(7)
+
+        button_style = """
+            QToolButton {
+                background-color: #151d26;
+                border: 1px solid #75613e;
+                border-radius: 7px;
+                padding: 0px;
+            }
+
+            QToolButton:hover {
+                background-color: #293440;
+                border: 1px solid #f5c26b;
+            }
+
+            QToolButton:pressed {
+                background-color: #3a3020;
+                border: 1px solid #f5c26b;
+            }
+
+            QToolButton[pinned="yes"] {
+                background-color: #3a3020;
+                border: 1px solid #f5c26b;
+            }
+        """
+
+        # Pin button.
+        self.pin_button = QToolButton(self.controls_widget)
         self.pin_button.setObjectName("pinButton")
+        self.pin_button.setStyleSheet(button_style)
         self.pin_button.setCheckable(True)
         self.pin_button.setIcon(QIcon(str(icon_dir / "pin.svg")))
-        self.pin_button.setIconSize(QSize(16, 16))
-        self.pin_button.setFixedSize(28, 28)
+        self.pin_button.setIconSize(QSize(17, 17))
+        self.pin_button.setFixedSize(30, 30)
         self.pin_button.setAccessibleName("Pin window")
         self.pin_button.setToolTip("Pin window")
         self.pin_button.clicked.connect(self._toggle_pinned)
 
-        self.show_more_button = QToolButton()
+        # Collapse / expand button.
+        self.show_more_button = QToolButton(self.controls_widget)
         self.show_more_button.setObjectName("popOutActionButton")
-        self.show_more_button.setIcon(QIcon(str(icon_dir / "chevrons-down.svg")))
-        self.show_more_button.setIconSize(QSize(16, 16))
-        self.show_more_button.setFixedSize(28, 28)
-        self.show_more_button.setAccessibleName("Show more")
-        self.show_more_button.setToolTip("Show more")
+        self.show_more_button.setStyleSheet(button_style)
+        self.show_more_button.setIcon(
+            QIcon(str(icon_dir / "chevrons-up.svg"))
+        )
+        self.show_more_button.setIconSize(QSize(17, 17))
+        self.show_more_button.setFixedSize(30, 30)
+        self.show_more_button.setAccessibleName("Show less")
+        self.show_more_button.setToolTip("Show less")
         self.show_more_button.clicked.connect(self._toggle_show_more)
 
-        content = QVBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(2)
+        controls_layout.addWidget(self.pin_button)
+        controls_layout.addWidget(self.show_more_button)
+
+        self.controls_widget.hide()
+
+        # Shared grid for all 15 waves.
+        self.grid = QGridLayout()
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setHorizontalSpacing(0)
+        self.grid.setVerticalSpacing(2)
+
         self.wave_labels: list[QLabel] = []
-        self.wave_row_widgets: list[QWidget] = []
-        for number in range(1, 16):
-            row_widget = QWidget()
-            row_layout = QHBoxLayout(row_widget)
-            row_layout.setContentsMargins(0, 0, 0, 0)
-            row_layout.setSpacing(4)
+        self.wave_row_widgets: list[list[QLabel]] = []
+        self.separator_labels: list[QLabel] = []
 
-            row = QLabel(f"{number}. ---")
-            row.setObjectName("popOutWaveRow")
-            row.setMinimumHeight(28)
-            row_layout.addWidget(row, 1)
+        self._build_rows(icon_dir)
+        root.addLayout(self.grid, 1)
 
-            if number == 1:
-                row_layout.addWidget(self.pin_button)
-                row_layout.addWidget(self.show_more_button)
+        self._update_column_widths()
 
-            row_widget.setVisible(number <= 7)
-            content.addWidget(row_widget)
-            self.wave_labels.append(row)
-            self.wave_row_widgets.append(row_widget)
-        root.addLayout(content, 1)
+        # Hover and click detection is limited to this pop-out
+        self._controls_dismissed = False
 
-    def set_recording(self, recording: Recording | None, map_name: str, output_format: str) -> None:
-        """Refresh the pop-out from the active recording and selected format."""
+        self.installEventFilter(self)
+
+        for widget in self.findChildren(QWidget):
+            widget.installEventFilter(self)
+
+    def _build_rows(self, icon_dir: Path) -> None:
+        """Build all waves using shared, aligned entry columns."""
+        self.wave_labels.clear()
+        self.wave_row_widgets.clear()
+
+        for index in range(15):
+            number = index + 1
+            is_boss_wave = number in {3, 6, 9, 12, 15}
+            shade = (
+                "#1e1d1a"
+                if is_boss_wave
+                else "#111820" if index % 2 == 0 else "#0e131a"
+            )
+
+            cells: list[QLabel] = []
+
+            # Wave number.
+            number_label = QLabel(f"{number}.")
+            number_label.setAlignment(
+                Qt.AlignmentFlag.AlignRight
+                | Qt.AlignmentFlag.AlignVCenter
+            )
+            self.grid.addWidget(number_label, index, 0)
+            cells.append(number_label)
+
+            # Three entries with fixed separator columns.
+            for column in range(3):
+                if column:
+                    separator = QLabel("•")
+                    separator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                    self.grid.addWidget(
+                        separator, index, column * 2
+                    )
+                    self.separator_labels.append(separator)
+                    cells.append(separator)
+
+                entry = QLabel("—")
+                entry.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                entry.setMinimumWidth(0)
+                entry.setWordWrap(True)
+
+                font = entry.font()
+                font.setPointSize(font.pointSize() + 1)
+                entry.setFont(font)
+
+                self.grid.addWidget(
+                    entry, index, column * 2 + 1
+                )
+                cells.append(entry)
+
+            # Alternating subtle row backgrounds.
+            for cell in cells:
+                cell.setMinimumHeight(30)
+                cell.setStyleSheet(
+                    f"background-color: {shade};"
+                    + ("color: #f5c26b;" if is_boss_wave else "")
+                    + "padding: 2px 5px;"
+                )
+
+            self.wave_labels.append(cells[2])
+            self.wave_row_widgets.append(cells)
+
+        # References to the three entry labels in every wave.
+        self.entry_labels = [
+            [
+                self.grid.itemAtPosition(row, col).widget()
+                for col in (1, 3, 5)
+            ]
+            for row in range(15)
+        ]
+
+    def _update_column_widths(self) -> None:
+        """Keep columns aligned while allowing natural word wrapping."""
+        for column, grid_column in enumerate((1, 3, 5)):
+            minimum_width = 0
+
+            for row in self.entry_labels:
+                label = row[column]
+                metrics = QFontMetrics(label.font())
+
+                for word in label.text().split():
+                    minimum_width = max(
+                        minimum_width,
+                        metrics.horizontalAdvance(word) + 14,
+                    )
+
+            self.grid.setColumnMinimumWidth(
+                grid_column,
+                max(35, minimum_width),
+            )
+
+        self.grid.setColumnMinimumWidth(0, 28)
+        self.grid.setColumnMinimumWidth(2, 20)
+        self.grid.setColumnMinimumWidth(4, 20)
+
+        for column in (1, 3, 5):
+            self.grid.setColumnStretch(column, 1)
+
+        self.grid.activate()
+
+    def set_recording(
+        self,
+        recording: Recording | None,
+        map_name: str,
+        output_format: str,
+    ) -> None:
         self._recording = recording
         self._map_name = map_name
         self._output_format = output_format.upper()
@@ -309,52 +468,185 @@ class PopOutWindow(QWidget):
         self._render_recording()
 
     def _render_recording(self) -> None:
-        lines = (
-            recording_wave_lines(self._recording, self._output_format)
-            if self._recording is not None
-            else tuple("---" for _ in range(15))
-        )
-        for index, label in enumerate(self.wave_labels):
-            label.setText(lines[index])
-            label.setToolTip(f"Wave {index + 1}: {lines[index]}")
+        separators = {
+            "A": "•",
+            "B": "|",
+            "C": "/",
+        }
+        separator = separators.get(self._output_format, "•")
+
+        for label in self.separator_labels:
+            label.setText(separator)
+
+        for wave_index, row in enumerate(self.entry_labels):
+            entries = (
+                self._recording.waves[wave_index].entries
+                if self._recording is not None
+                and wave_index < len(self._recording.waves)
+                else ()
+            )
+
+            for column, label in enumerate(row):
+                if column < len(entries):
+                    entry = entries[column]
+                    zone = zone_display_name(entry.zone_id)
+
+                    # Format B deliberately excludes all subzones.
+                    if self._output_format == "B":
+                        text = zone
+
+                    elif entry.spawn_variant_id.casefold() == "unknown":
+                        text = zone
+
+                    else:
+                        variant = entry.spawn_variant_id.replace(
+                            "-", " "
+                        ).title()
+
+                        variant = re.sub(
+                            rf"\b{re.escape(zone)}\b",
+                            "",
+                            variant,
+                            flags=re.IGNORECASE,
+                        )
+                        variant = " ".join(variant.split())
+
+                        text = (
+                            f"{zone} ({variant})"
+                            if variant else zone
+                        )
+                else:
+                    text = "—"
+
+                label.setText(text)
+                label.setToolTip(
+                    f"Wave {wave_index + 1}: {text}"
+                )
+
+        self._update_column_widths()
 
     def _toggle_pinned(self) -> None:
         self._pinned = not self._pinned
-        flags = self.windowFlags()
-        if self._pinned:
-            flags |= Qt.WindowType.WindowStaysOnTopHint
-        else:
-            flags &= ~Qt.WindowType.WindowStaysOnTopHint
-        self.setWindowFlags(flags)
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        set_window_pos = user32.SetWindowPos
+
+        set_window_pos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        set_window_pos.restype = wintypes.BOOL
+
+        HWND_TOPMOST = wintypes.HWND(-1)
+        HWND_NOTOPMOST = wintypes.HWND(-2)
+
+        SWP_NOMOVE = 0x0002
+        SWP_NOSIZE = 0x0001
+        SWP_NOACTIVATE = 0x0010
+
+        hwnd = wintypes.HWND(int(self.winId()))
+
+        result = set_window_pos(
+            hwnd,
+            HWND_TOPMOST if self._pinned else HWND_NOTOPMOST,
+            0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        )
+
+        if not result:
+            self._pinned = not self._pinned
+            return
+
         self.pin_button.setChecked(self._pinned)
-        self.pin_button.setProperty("pinned", "yes" if self._pinned else "no")
+        self.pin_button.setProperty(
+            "pinned", "yes" if self._pinned else "no"
+        )
         self.pin_button.style().unpolish(self.pin_button)
         self.pin_button.style().polish(self.pin_button)
-        self.pin_button.setToolTip("Unpin window" if self._pinned else "Pin window")
-        self.pin_button.setAccessibleName("Unpin window" if self._pinned else "Pin window")
-        self.show()
+
+        text = "Unpin window" if self._pinned else "Pin window"
+        self.pin_button.setToolTip(text)
+        self.pin_button.setAccessibleName(text)
 
     def _toggle_show_more(self) -> None:
         self._expanded = not self._expanded
-        for index, label in enumerate(self.wave_labels):
-            label.setVisible(self._expanded or index < 7)
-        for index, row_widget in enumerate(self.wave_row_widgets):
-            row_widget.setVisible(self._expanded or index < 7)
+        current_width = self.width()
+
+        for cells in self.wave_row_widgets:
+            for cell in cells:
+                cell.setVisible(self._expanded)
+
         icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
-        icon_name = "chevrons-up.svg" if self._expanded else "chevrons-down.svg"
-        self.show_more_button.setIcon(QIcon(str(icon_dir / icon_name)))
-        text = "Show less" if self._expanded else "Show more"
+
+        if self._expanded:
+            icon_name = "chevrons-up.svg"
+            text = "Show less"
+            height = 580
+        else:
+            icon_name = "chevrons-down.svg"
+            text = "Show more"
+            height = 44
+
+        self.show_more_button.setIcon(
+            QIcon(str(icon_dir / icon_name))
+        )
         self.show_more_button.setToolTip(text)
         self.show_more_button.setAccessibleName(text)
-        if self._expanded:
-            self.resize(max(self.width(), 360), 580)
-        else:
-            self.resize(max(self.width(), 360), 300)
 
-    def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        # Change height only; preserve the current width.
+        self.resize(current_width, height)
+
+    def eventFilter(self, watched, event) -> bool:
+        event_type = event.type()
+
+        if watched is self and event_type == QEvent.Type.Enter:
+            self._controls_dismissed = False
+            self.controls_widget.show()
+
+        elif watched is self and event_type == QEvent.Type.Leave:
+            QTimer.singleShot(0, self._update_hover_controls)
+
+        elif event_type == QEvent.Type.MouseButtonRelease:
+            # Clicking either toolbar button must not dismiss it.
+            if watched in (self.pin_button, self.show_more_button):
+                return super().eventFilter(watched, event)
+
+            self._controls_dismissed = True
+            QTimer.singleShot(0, self.controls_widget.hide)
+
+        return super().eventFilter(watched, event)
+
+
+    def _update_hover_controls(self) -> None:
+        if (
+            not self.frameGeometry().contains(QCursor.pos())
+            or self._controls_dismissed
+        ):
+            self.controls_widget.hide()
+
+    def closeEvent(self, event) -> None:
         self.closed.emit()
         super().closeEvent(event)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+
+        toolbar_width = 2 + 30 + 7 + 30 + 2
+        toolbar_height = 38
+
+        self.controls_widget.setGeometry(
+            self.width() - toolbar_width - 8,
+            6,
+            toolbar_width,
+            toolbar_height,
+        )
+
+        self.controls_widget.raise_()
 
 class HomeScreen(QWidget):
     """Compact homepage with selected-row actions and a fixed action column."""
@@ -367,6 +659,7 @@ class HomeScreen(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        self.expanded = False
         self._output_format = "A"
         self._current_recording: Recording | None = None
         self._current_map_name = ""
@@ -430,9 +723,9 @@ class HomeScreen(QWidget):
 
         self.recordings_panel = QFrame()
         self.recordings_panel.setObjectName("homePanel")
-        recordings = QVBoxLayout(self.recordings_panel)
+        recordings = QGridLayout(self.recordings_panel)
         recordings.setContentsMargins(Metrics.OUTER_PADDING, 0, 0, 0)
-        recordings.setSpacing(Metrics.ROW_GAP)
+        recordings.setSpacing(0)
         icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
         self._button_tooltip = _CenteredButtonTooltip(self)
 
@@ -451,11 +744,28 @@ class HomeScreen(QWidget):
         row_layout.setSpacing(Metrics.ROW_GAP)
         for number in range(1, Metrics.TOTAL_RECORDING_ROWS + 1):
             row = self._recording_row(number, icon_dir, with_actions=(number == 1))
-            row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)
             row_layout.addWidget(row)
+            row.setVisible(number <= Metrics.INITIAL_RECORDING_ROWS)            
             self.recording_rows.append(row)
         scroll.setWidget(row_container)
-        recordings.addWidget(scroll)
+        recordings.addWidget(scroll, 0, 0)
+        self.show_more_button = self._icon_button(
+            icon_dir / "chevron-down.svg", "Show more"
+        )
+        self.show_more_button.clicked.connect(self._toggle_show_more)
+        self.show_more_button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._button_tooltip.watch(
+            self.show_more_button, self.show_more_button.accessibleName()
+        )
+        recordings.addWidget(
+            self.show_more_button,
+            0,
+            0,
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
+        )
+        self.show_more_button.raise_()
+
+
         self.recordings_panel.setFixedHeight(
             Metrics.list_panel_height(Metrics.INITIAL_RECORDING_ROWS)
         )
@@ -497,52 +807,109 @@ class HomeScreen(QWidget):
         self.recordings_panel.setFixedHeight(height)
         self.actions_panel.setFixedHeight(height)
 
+    
     def _recording_row(self, number: int, icon_dir: Path, with_actions: bool = False) -> QFrame:
         """Build one numbered recording row with row-1 actions."""
         card = QFrame()
         card.setObjectName("recordingRow")
         card.setFixedHeight(Metrics.ROW_HEIGHT)
-        layout = QHBoxLayout(card)
-        layout.setContentsMargins(Metrics.ROW_GAP, 0, 0, Metrics.ROW_GAP)
-        layout.setSpacing(2)
+
+        is_boss_wave = number in {3, 6, 9, 12, 15}
+        row_shade = (
+            "#1e1d1a"
+            if is_boss_wave
+            else "#111820" if number % 2 == 1 else "#0e131a"
+        )
+        card.setStyleSheet(
+            f"QFrame#recordingRow {{ background-color: {row_shade}; }}"
+        )
+
+        # Layered layout: title, number and actions share the full row.
+        stack = QStackedLayout(card)
+        stack.setContentsMargins(Metrics.ROW_GAP, 0, 0, Metrics.ROW_GAP)
+        stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
+
+        line_content = QWidget()
+        line_content.setObjectName("rowContent")
+
+        line_layout = QGridLayout(line_content)
+        line_layout.setContentsMargins(0, 0, 0, 0)
+        line_layout.setSpacing(0)
+
+        title = QLabel("—")
+        title.setObjectName("recordingTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setMinimumWidth(0)
+        title.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Preferred,
+        )
+        title.setStyleSheet(
+            "font-weight: normal;"
+            + (" color: #f5c26b;" if is_boss_wave else "")
+        )
+
+        if number == 7:
+            blur = QGraphicsBlurEffect(title)
+            blur.setBlurRadius(1.5)
+            blur.setEnabled(not self.expanded)
+            title.setGraphicsEffect(blur)
 
         number_label = QLabel(f"{number}.")
         number_label.setObjectName("recordingNumber")
         number_label.setFixedWidth(20)
 
-        title = QLabel("---")
-        title.setObjectName("recordingTitle")
+        if is_boss_wave:
+            number_label.setStyleSheet("color: #f5c26b;")
+
+        line_layout.addWidget(title, 0, 0)
+        line_layout.addWidget(
+            number_label,
+            0, 0,
+            alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        )
+
         self.wave_detail_labels.append(title)
-
-        line_content = QWidget()
-        line_content.setObjectName("rowContent")
-        line_layout = QHBoxLayout(line_content)
-        line_layout.setContentsMargins(0, 0, 0, 0)
-        line_layout.setSpacing(Metrics.ROW_GAP)
-        line_layout.addWidget(number_label)
-        line_layout.addWidget(title, 1)
-        layout.addWidget(line_content, 1)
-
-        if number in (1, 3):
-            blur = QGraphicsBlurEffect(line_content)
-            blur.setBlurRadius(0.7)
-            line_content.setGraphicsEffect(blur)
+        stack.addWidget(line_content)
 
         if with_actions:
-            self.show_more_button = self._icon_button(icon_dir / "chevrons-down.svg", "Show more")
-            self.show_more_button.clicked.connect(self._toggle_show_more)
-            self.copy_button = self._icon_button(icon_dir / "copy.svg", "Copy")
+            actions_panel = QWidget()
+            actions_panel.setAttribute(
+                Qt.WidgetAttribute.WA_TranslucentBackground, True
+            )
+            actions_panel.setStyleSheet("background: transparent;")
+
+            actions_layout = QHBoxLayout(actions_panel)
+            actions_layout.setContentsMargins(0, 0, 0, 0)
+            actions_layout.setSpacing(2)
+
+            self.copy_button = self._icon_button(
+                icon_dir / "copy.svg", "Copy"
+            )
             self.copy_button.clicked.connect(self._copy_visible_recording)
             self.copy_button.setEnabled(False)
-            self.popout_button = self._icon_button(icon_dir / "external-link.svg", "Pop-out")
+
+            self.popout_button = self._icon_button(
+                icon_dir / "external-link.svg", "Pop-out"
+            )
             self.popout_button.clicked.connect(self.popout_requested.emit)
             self.popout_button.setEnabled(False)
-            for button in (self.show_more_button, self.copy_button, self.popout_button):
+
+            for button in (self.copy_button, self.popout_button):
                 button.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
                 self._button_tooltip.watch(button, button.accessibleName())
-            layout.addWidget(self.show_more_button, alignment=Qt.AlignmentFlag.AlignTop)
-            layout.addWidget(self.copy_button, alignment=Qt.AlignmentFlag.AlignTop)
-            layout.addWidget(self.popout_button, alignment=Qt.AlignmentFlag.AlignTop)
+
+            actions_layout.addStretch(1)
+
+            for button in (self.copy_button, self.popout_button):
+                actions_layout.addWidget(
+                    button,
+                    alignment=Qt.AlignmentFlag.AlignTop,
+                )
+
+            stack.addWidget(actions_panel)
+            stack.setCurrentWidget(actions_panel)
+
         return card
 
     @staticmethod
@@ -562,9 +929,19 @@ class HomeScreen(QWidget):
         self._current_map_name = map_name
         self.date_label.setText(
             datetime.fromisoformat(recording.created_at.replace("Z", "+00:00"))
+            .astimezone()
             .strftime("%d.%m.%y")
         )
-        self.title_label.setText(map_name.upper())
+        short_names = {
+            "The Shores of Vengeance": "THE SHORES",
+            "The Defense of Aoi Village": "AOI VILLAGE",
+            "The Shadows of War": "SHADOWS OF WAR",
+            "Blood in the Snow": "BLOOD IN THE SNOW",
+            "Twilight & Ashes": "TWILIGHT & ASHES",
+            "Blood & Steel": "BLOOD & STEEL",
+        }
+
+        self.title_label.setText(short_names.get(map_name, map_name).upper())
         self._render_recording()
         if self.popout_button is not None:
             self.popout_button.setEnabled(True)
@@ -574,13 +951,16 @@ class HomeScreen(QWidget):
     def _render_recording(self) -> None:
         if self._current_recording is None:
             for index, label in enumerate(self.wave_detail_labels):
-                label.setText("---")
-                label.setToolTip(f"Wave {index + 1}: ---")
+                label.setText("–")
             return
         lines = recording_wave_lines(self._current_recording, self._output_format)
         for index, (label, line) in enumerate(zip(self.wave_detail_labels, lines, strict=True)):
-            label.setText(line)
-            label.setToolTip(f"Wave {index + 1}: {line}")
+            display_line = line
+
+            
+            display_line = re.sub(r"^\d+\.\s*", "", line)
+
+            label.setText(display_line)
 
     def _set_output_format(self, output_format: str) -> None:
         self._output_format = output_format.upper()
@@ -588,8 +968,20 @@ class HomeScreen(QWidget):
         self.format_changed.emit(self._output_format)
 
     def visible_copy_text(self) -> str:
-        limit = 15 if self.expanded else 7
-        return "\n".join(label.text() for label in self.wave_detail_labels[:limit])
+        limit = 15
+
+        date = self.date_label.text()
+        map_name = self.title_label.text()
+
+        wave_text = "\n".join(
+            recording_wave_lines(self._current_recording, self._output_format)[:limit]
+        )
+
+        return (
+            f"{date}\n"
+            f"{map_name}\n\n"
+            f"{wave_text}"
+        )
 
     def _copy_visible_recording(self) -> None:
         if self._current_recording is None:
@@ -605,21 +997,25 @@ class HomeScreen(QWidget):
     def _toggle_show_more(self) -> None:
         self.expanded = not self.expanded
         show_all = self.expanded
+
         for index, row in enumerate(self.recording_rows):
             row.setVisible(show_all or index < Metrics.INITIAL_RECORDING_ROWS)
 
+        # Keep Wave 7 softened only while collapsed.
+        if len(self.wave_detail_labels) >= 7:
+            wave_7_effect = self.wave_detail_labels[6].graphicsEffect()
+            if wave_7_effect is not None:
+                wave_7_effect.setEnabled(not show_all)
+
         if self.show_more_button is not None:
             icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
-            icon_name = "chevrons-up.svg" if show_all else "chevrons-down.svg"
+            icon_name = "chevron-up.svg" if show_all else "chevron-down.svg"
             self.show_more_button.setIcon(QIcon(str(icon_dir / icon_name)))
+
             text = "Show less" if show_all else "Show more"
             self.show_more_button.setToolTip(text)
             self.show_more_button.setAccessibleName(text)
             self.show_more_button.setProperty("hoverTooltipText", text)
-
-        third_row_content = self.recording_rows[2].findChild(QWidget, "rowContent")
-        if third_row_content is not None and third_row_content.graphicsEffect() is not None:
-            third_row_content.graphicsEffect().setEnabled(not show_all)
 
         panel_height = Metrics.list_panel_height(
             Metrics.TOTAL_RECORDING_ROWS if show_all else Metrics.INITIAL_RECORDING_ROWS
@@ -627,7 +1023,6 @@ class HomeScreen(QWidget):
         self.recordings_panel.setFixedHeight(panel_height)
         self.actions_panel.setFixedHeight(panel_height)
         self.expanded_changed.emit(show_all)
-
 
 class MapSelectionScreen(QWidget):
     """Select one of the six confirmed map names."""
@@ -711,6 +1106,19 @@ class WaveEditorScreen(QWidget):
         self._wave_entries: dict[int, list[tuple[str, str] | None]] = {}
         self._original_snapshot = tuple((None, None, None) for _ in range(15))
         self._available_zones: tuple[str, ...] = ()
+        self._zone_catalog: dict[str, dict] = {}
+        self._hovered_zone_name = ""
+        self._hovered_zone_button: QPushButton | None = None
+
+        self._zone_hover_timer = QTimer(self)
+        self._zone_hover_timer.setSingleShot(True)
+        self._zone_hover_timer.setInterval(300)
+        self._zone_hover_timer.timeout.connect(
+            self._open_hovered_zone_popup
+        )
+
+        self._active_zone_name = ""
+
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -725,7 +1133,7 @@ class WaveEditorScreen(QWidget):
         wave_section = QWidget(top_header)
         wave_layout = QHBoxLayout(wave_section)
         wave_layout.setContentsMargins(18, 0, 18, 0)
-        wave_layout.setSpacing(2)
+        wave_layout.setSpacing(9)
         self.wave_title_label = QLabel("WAVE 01")
         self.wave_title_label.setObjectName("editorHeading")
         self.wave_title_label.setAlignment(
@@ -737,8 +1145,9 @@ class WaveEditorScreen(QWidget):
         self.wave_selector.setAccessibleName("Select wave")
         self.wave_selector.hide()
         wave_menu = QMenu(self)
+        wave_menu.setMinimumWidth(70)
         for index in range(15):
-            action = wave_menu.addAction(f"{index + 1:02d}")
+            action = wave_menu.addAction(f"    {index + 1:02d}   ")
             action.triggered.connect(
                 lambda checked=False, selected=index:
                 self.wave_selector.setCurrentIndex(selected)
@@ -809,14 +1218,19 @@ class WaveEditorScreen(QWidget):
         for number in range(1, 4):
             zone = QPushButton(f"Zone placeholder {number}")
             zone.setObjectName("zonePlaceholder")
+            zone.setProperty("zoneHover", "no")
             zone.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
             )
+            
             zone.clicked.connect(
-                lambda checked=False, button=zone: self._add_zone(button.text())
+                lambda checked=False, button=zone: self._handle_zone_click(button)
             )
             right.addWidget(zone, 1)
             self.zone_buttons.append(zone)
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
         panels.addWidget(self.zones_panel, 1)
         root.addLayout(panels, 1)
 
@@ -855,109 +1269,186 @@ class WaveEditorScreen(QWidget):
     def _update_wave_title(self, index: int) -> None:
         self.wave_title_label.setText(f"WAVE {index + 1:02d}")
 
+    
     def _entry_row(self, number: int) -> QFrame:
         row = _EntryRow()
         row.setObjectName("entryRow")
-        layout = QHBoxLayout(row)
+
+        layout = QGridLayout(row)
         layout.setContentsMargins(16, 10, 10, 10)
         layout.setSpacing(0)
+
+        icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
+
+        # Entry name: centred across the full row.
+        entry_label = QLabel("—", row)
+        entry_label.setObjectName("entryZone")
+        entry_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        entry_label.setWordWrap(True)
+        entry_label.setMinimumWidth(0)
+        entry_label.setContentsMargins(48, 0, 40, 0)
+        entry_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        layout.addWidget(entry_label, 0, 0)
+
+        # Left-side controls.
+        controls = QWidget(row)
+        controls.setStyleSheet("background: transparent; border: none;")
+
+        controls_layout = QHBoxLayout(controls)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+        controls_layout.setSpacing(0)
 
         number_label = QLabel(f"{number}.")
         number_label.setObjectName("entryNumber")
         number_label.setFixedWidth(20)
-        layout.addWidget(number_label)
+        controls_layout.addWidget(number_label)
 
-        icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
         reorder = QVBoxLayout()
         reorder.setContentsMargins(0, 0, 0, 0)
-        reorder.setSpacing(0)
+        reorder.setSpacing(7)
+
         up = QPushButton()
         up.setObjectName("entryArrow")
-        up.setIcon(QIcon(str(icon_dir / "chevron-up.svg")))
-        up.setIconSize(QSize(16, 16))
-        up.setFixedSize(24, 12)
+        up.setIcon(QIcon(str(icon_dir / "triangle-up.svg")))
+        up.setIconSize(QSize(12, 12))
+        up.setFixedSize(24, 15)
         up.setAccessibleName("Move entry up")
+
         down = QPushButton()
         down.setObjectName("entryArrow")
-        down.setIcon(QIcon(str(icon_dir / "chevron-down.svg")))
-        down.setIconSize(QSize(16, 16))
-        down.setFixedSize(24, 12)
+        down.setIcon(QIcon(str(icon_dir / "triangle-down.svg")))
+        down.setIconSize(QSize(12, 12))
+        down.setFixedSize(24, 15)
         down.setAccessibleName("Move entry down")
+
         reorder.addWidget(up)
         reorder.addWidget(down)
-        layout.addLayout(reorder)
+        controls_layout.addLayout(reorder)
 
-        details = QVBoxLayout()
-        details.setSpacing(3)
-        zone_label = QLabel("---")
-        zone_label.setObjectName("entryZone")
-        zone_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        variant_label = QLabel("")
-        variant_label.setObjectName("entryVariant")
-        variant_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        details.addWidget(zone_label)
-        details.addWidget(variant_label)
-        layout.addLayout(details, 1)
+        controls.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
+        layout.addWidget(
+            controls, 0, 0,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        )
 
+        # Overlaid remove button.
         remove = _HoverIconButton(
             icon_dir / "x.svg", icon_dir / "x-hover.svg"
         )
+        remove.setParent(row)
         remove.setObjectName("entryRemoveControl")
-        remove.setIconSize(QSize(22, 22))
-        remove.setFixedSize(24, 24)
+        remove.setIconSize(QSize(28, 28))
+        remove.setFixedSize(32, 32)
         remove.setAccessibleName("Remove entry")
+
+        layout.addWidget(
+            remove, 0, 0,
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+        )
+
         up.clicked.connect(
-            lambda checked=False, index=number - 1: self._move_entry(index, -1)
+            lambda checked=False, index=number - 1:
+            self._move_entry(index, -1)
         )
         down.clicked.connect(
-            lambda checked=False, index=number - 1: self._move_entry(index, 1)
+            lambda checked=False, index=number - 1:
+            self._move_entry(index, 1)
         )
         remove.clicked.connect(
-            lambda checked=False, index=number - 1: self._remove_entry(index)
+            lambda checked=False, index=number - 1:
+            self._remove_entry(index)
         )
-        row.zone_label = zone_label
-        row.variant_label = variant_label
+
+        row.entry_label = entry_label
         row.up_button = up
         row.down_button = down
         row.remove_button = remove
+
         for control in (up, down, remove):
             row.add_hover_control(control)
-        layout.addWidget(remove, 0, Qt.AlignmentFlag.AlignVCenter)
+
         self.entry_rows.append(row)
         return row
 
+
     def set_placeholder_map(self, map_name: str) -> None:
-        # The catalog is not connected yet; keep the selected placeholder in context.
-        self.zones_panel.setToolTip(map_name)
+        """Load the selected map's zones from the JSON catalog."""
+        catalog_path = Path(__file__).resolve().parents[2] / "data" / "maps.json"
+
+        try:
+            with catalog_path.open("r", encoding="utf-8-sig") as file:
+                maps = json.load(file)
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Could not load map catalog: {error}") from error
+
+        selected_map = next(
+            (map_data for map_data in maps if map_data["name"] == map_name),
+            None,
+        )
+
+        if selected_map is None:
+            raise ValueError(f"Map not found in catalog: {map_name}")
+
+        self.zones_panel.setToolTip("")
         self._wave_entries.clear()
         self.wave_selector.setCurrentIndex(0)
-        has_zone_catalog = map_name == "The Shores of Vengeance"
-        self._available_zones = ("CLIFF", "BEACH", "BOAT") if has_zone_catalog else ()
-        labels = self._available_zones or tuple(
-            f"Zone placeholder {number}" for number in range(1, 4)
+
+        self._zone_catalog = {
+            zone["id"]: zone
+            for zone in selected_map["zones"]
+        }
+
+        self._available_zones = tuple(
+            zone["name"].upper()
+            for zone in selected_map["zones"]
         )
-        for button, name in zip(self.zone_buttons, labels, strict=True):
+
+        for button, name in zip(
+            self.zone_buttons,
+            self._available_zones,
+            strict=True,
+        ):
             button.setText(name)
+
         self._render_entries()
 
     def load_recording(self, recording: Recording) -> None:
-        """Load the saved waves into the three visible slots for each wave."""
-        known_zones = {"cliff": "CLIFF", "beach": "BEACH", "boat": "BOAT"}
+        """Load saved waves using the selected map's catalog names."""
         self._wave_entries = {}
+
         for wave_index, wave in enumerate(recording.waves):
             loaded: list[tuple[str, str] | None] = []
+
             for entry in wave.entries:
-                zone = known_zones.get(
-                    entry.zone_id, entry.zone_id.replace("-", " ").upper()
-                )
-                variant = (
-                    ""
-                    if entry.spawn_variant_id.casefold() == "unknown"
-                    else entry.spawn_variant_id.replace("-", " ").title()
-                )
+                zone_data = self._zone_catalog.get(entry.zone_id)
+
+                if zone_data is not None:
+                    zone = zone_data["name"].upper()
+                    variants = zone_data.get("spawn_variants", [])
+                    variant_data = next(
+                        (
+                            item for item in variants
+                            if item["id"] == entry.spawn_variant_id
+                        ),
+                        None,
+                    )
+                    variant = variant_data["name"] if variant_data else ""
+                else:
+                    zone = entry.zone_id.replace("-", " ").upper()
+                    variant = (
+                        ""
+                        if entry.spawn_variant_id.casefold() == "unknown"
+                        else entry.spawn_variant_id.replace("-", " ").title()
+                    )
+
                 loaded.append((zone, variant))
+
             loaded.extend([None] * (3 - len(loaded)))
             self._wave_entries[wave_index] = loaded
+
         self.wave_selector.setCurrentIndex(0)
         self._original_snapshot = self._wave_snapshot()
         self._render_entries()
@@ -994,26 +1485,394 @@ class WaveEditorScreen(QWidget):
         wave_index = self.wave_selector.currentIndex()
         return self._wave_entries.setdefault(wave_index, [None, None, None])
 
+    
+    
     def _render_entries(self, *_args) -> None:
         entries = self._current_entries()
-        for index, (row, entry) in enumerate(zip(self.entry_rows, entries, strict=True)):
-            row.zone_label.setText(entry[0] if entry is not None else "---")
-            row.variant_label.setText(entry[1] if entry is not None else "")
+        icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
+
+        for index, (row, entry) in enumerate(
+            zip(self.entry_rows, entries, strict=True)
+        ):
+            entry_text = "—"
+
+            if entry is not None:
+                zone_name = entry[0]
+                entry_text = zone_name
+
+                zone_id = _catalog_identifier(zone_name)
+                zone_data = self._zone_catalog.get(zone_id, {})
+
+                if zone_data.get("spawn_variants"):
+                    if entry[1]:
+                        variant_name = re.sub(
+                            rf"\b{re.escape(zone_name)}\b",
+                            "",
+                            entry[1],
+                            flags=re.IGNORECASE,
+                        )
+                        variant_name = " ".join(
+                            variant_name.split()
+                        ).upper()
+
+                        if variant_name:
+                            entry_text += f" ({variant_name})"
+                    else:
+                        entry_text += " (??)"
+
+            row.entry_label.setText(entry_text)
             row.set_has_entry(entry is not None)
-            row.up_button.setEnabled(entry is not None and index > 0)
-            row.down_button.setEnabled(entry is not None and index < len(entries) - 1)
+
+            # Determine whether each entry can move.
+            can_move_up = entry is not None and index > 0
+            can_move_down = (
+                entry is not None and index < len(entries) - 1
+            )
+
+            # Update button states.
+            row.up_button.setEnabled(can_move_up)
+            row.down_button.setEnabled(can_move_down)
+
+            # Update triangle icons.
+            up_icon = (
+                "triangle-up.svg"
+                if can_move_up
+                else "triangle-up-disabled.svg"
+            )
+            down_icon = (
+                "triangle-down.svg"
+                if can_move_down
+                else "triangle-down-disabled.svg"
+            )
+
+            row.up_button.setIcon(QIcon(str(icon_dir / up_icon)))
+            row.down_button.setIcon(QIcon(str(icon_dir / down_icon)))
+
             row.remove_button.setEnabled(entry is not None)
+
         has_empty_slot = any(entry is None for entry in entries)
+
         for button in self.zone_buttons:
-            button.setEnabled(bool(self._available_zones) and has_empty_slot)
+            can_select = bool(self._available_zones) and has_empty_slot
+            button.setEnabled(can_select)
+
+            if not can_select:
+                self._set_zone_button_hover(button, False)
+
+    def _close_zone_popup(self) -> None:
+        menu = getattr(self, "_active_zone_menu", None)
+
+        if menu is not None:
+            menu.close()
+            self._active_zone_menu = None
+
+        self._active_zone_name = ""
+        self._hovered_zone_name = ""
+
+    def _set_zone_button_hover(
+        self, button: QPushButton, hovered: bool
+    ) -> None:
+        if not button.isEnabled():
+            hovered = False
+
+        button.setProperty("zoneHover", "yes" if hovered else "no")
+
+        button.style().unpolish(button)
+        button.style().polish(button)
+        button.update()
+
+    def _check_zone_hover_boundary(self) -> None:
+        cursor_pos = QCursor.pos()
+        button = self._hovered_zone_button
+
+        cursor_inside_zone = (
+            button is not None
+            and button.rect().contains(
+                button.mapFromGlobal(cursor_pos)
+            )
+        )
+
+        menu = getattr(self, "_active_zone_menu", None)
+
+        cursor_inside_popup = (
+            menu is not None
+            and menu.isVisible()
+            and menu.frameGeometry().contains(cursor_pos)
+        )
+
+        # Keep the highlight and popup while inside either area.
+        if cursor_inside_zone or cursor_inside_popup:
+            return
+
+        # Cursor has left both areas.
+        self._zone_hover_timer.stop()
+
+        if button is not None:
+            self._set_zone_button_hover(button, False)
+            self._hovered_zone_button = None
+
+        self._close_zone_popup()
+
+    def _open_hovered_zone_popup(self) -> None:
+        button = self._hovered_zone_button
+
+        if button is None:
+            return
+
+        cursor_inside = button.rect().contains(
+            button.mapFromGlobal(QCursor.pos())
+        )
+
+        if not cursor_inside:
+            self._check_zone_hover_boundary()
+            return
+
+        self._add_zone(button.text())
+
+    def eventFilter(self, watched: QObject, event) -> bool:
+        event_type = event.type()
+
+        mouse_events = (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonRelease,
+            QEvent.Type.MouseButtonDblClick,
+        )
+
+        if (
+            isinstance(event, QMouseEvent)
+            and event_type in mouse_events
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            click_pos = event.globalPosition().toPoint()
+
+            active_menu = getattr(self, "_active_zone_menu", None)
+            menu_visible = (
+                active_menu is not None and active_menu.isVisible()
+            )
+
+            cursor_inside_menu = (
+                menu_visible
+                and active_menu.frameGeometry().contains(click_pos)
+            )
+
+            clicked_zone = next(
+                (
+                    button for button in self.zone_buttons
+                    if button.isVisible()
+                    and button.rect().contains(
+                        button.mapFromGlobal(click_pos)
+                    )
+                ),
+                None,
+            )
+
+            # Handle clicks on the zone that owns the open popup.
+            if (
+                menu_visible
+                and clicked_zone is not None
+                and clicked_zone.text() == self._active_zone_name
+                and not cursor_inside_menu
+            ):
+                if event_type == QEvent.Type.MouseButtonDblClick:
+                    zone_name = clicked_zone.text()
+
+                    self._zone_hover_timer.stop()
+                    self._close_zone_popup()
+                    self._add_zone_entry(zone_name, "")
+
+                # Consume single-click events so QMenu cannot dismiss itself.
+                return True
+
+            # Handle double-clicks when the popup isn't open.
+            if (
+                event_type == QEvent.Type.MouseButtonDblClick
+                and clicked_zone is not None
+                and not cursor_inside_menu
+            ):
+                zone_name = clicked_zone.text()
+                zone_data = self._zone_catalog.get(
+                    _catalog_identifier(zone_name), {}
+                )
+
+                if zone_data.get("spawn_variants"):
+                    self._zone_hover_timer.stop()
+                    self._close_zone_popup()
+                    self._add_zone_entry(zone_name, "")
+                    return True
+
+        # Continue monitoring the original zone and popup boundaries.
+        if event_type in (
+            QEvent.Type.Enter,
+            QEvent.Type.Leave,
+            QEvent.Type.MouseMove,
+        ):
+            self._check_zone_hover_boundary()
+
+        if watched in self.zone_buttons:
+            if event_type == QEvent.Type.Enter:
+                if self._hovered_zone_button is not watched:
+                    previous_button = self._hovered_zone_button
+
+                    if previous_button is not None:
+                        self._set_zone_button_hover(
+                            previous_button, False
+                        )
+
+                    self._zone_hover_timer.stop()
+                    self._close_zone_popup()
+
+                    self._hovered_zone_button = watched
+                    self._set_zone_button_hover(watched, True)
+
+                    zone_name = watched.text()
+                    zone_id = _catalog_identifier(zone_name)
+                    zone_data = self._zone_catalog.get(zone_id, {})
+
+                    if zone_data.get("spawn_variants"):
+                        self._hovered_zone_name = zone_name
+                        self._zone_hover_timer.start()
+                    else:
+                        self._hovered_zone_name = ""
+
+        return super().eventFilter(watched, event)
+
+    def _handle_zone_click(self, button: QPushButton) -> None:
+        """Add zones without subzones on a single click."""
+        zone_name = button.text()
+        zone_data = self._zone_catalog.get(
+            _catalog_identifier(zone_name), {}
+        )
+
+        if zone_data.get("spawn_variants"):
+            return
+
+        self._add_zone_entry(zone_name, "")
+
 
     def _add_zone(self, zone_name: str) -> None:
+        """Open a subzone menu when the selected zone has subzones."""
         if zone_name not in self._available_zones:
             return
+
         entries = self._current_entries()
+        if not any(entry is None for entry in entries):
+            return
+
+        zone_id = _catalog_identifier(zone_name)
+        zone_data = self._zone_catalog.get(zone_id)
+
+        if zone_data is None:
+            return
+
+        variants = zone_data.get("spawn_variants", [])
+
+        if variants:
+            # Don't create another popup if one is already visible.
+            active_menu = getattr(self, "_active_zone_menu", None)
+            if active_menu is not None and active_menu.isVisible():
+                return
+
+            menu = QMenu(self)
+            self._active_zone_menu = menu
+            self._active_zone_name = zone_name
+
+            for index, variant in enumerate(variants):
+                if index > 0:
+                    menu.addSeparator()
+
+                action = menu.addAction(variant["name"])
+                action.triggered.connect(
+                    lambda checked=False, selected=variant["name"]:
+                    self._add_zone_entry(zone_name, selected)
+                )
+
+
+
+            # Slightly more compact menu styling.
+            menu.setMinimumWidth(165)
+            menu.setStyleSheet("""
+                QMenu {
+                    border: 2px solid #d4af5f;
+                    border-radius: 6px;
+                    padding: 4px;
+                    font-size: 13px;
+                }
+
+                QMenu::item {
+                    padding: 7px 12px;
+                    min-height: 22px;
+                }
+
+                QMenu::item:selected {
+                    background: #30303a;
+                    color: #f0c75e;
+                }
+
+                QMenu::separator {
+                    height: 1px;
+                    background-color: rgba(212, 175, 95, 100);
+                    margin: 3px 9px;
+                }
+            """)
+
+
+            menu.ensurePolished()
+            menu_size = menu.sizeHint()
+
+            # Find the corresponding zone button.
+            zone_button = next(
+                (
+                    button for button in self.zone_buttons
+                    if button.text() == zone_name
+                ),
+                None,
+            )
+
+            if zone_button is None:
+                return
+
+            # Centre the popup on the boundary between both panels.
+            panel_boundary = self.entries_panel.mapToGlobal(
+                QPoint(self.entries_panel.width(), 0)
+            )
+
+
+            # Vertical centre of the corresponding zone button.
+            zone_center = zone_button.mapToGlobal(
+                QPoint(0, zone_button.height() // 2)
+            )
+
+            x = panel_boundary.x() - menu_size.width() // 2
+            y = zone_center.y() - menu_size.height() // 2
+
+            screen = QApplication.screenAt(zone_center)
+
+            if screen is not None:
+                bounds = screen.availableGeometry()
+                x = max(
+                    bounds.left(),
+                    min(x, bounds.right() - menu_size.width() + 1),
+                )
+                y = max(
+                    bounds.top(),
+                    min(y, bounds.bottom() - menu_size.height() + 1),
+                )
+
+            menu.popup(QPoint(x, y))
+
+            return
+
+        self._add_zone_entry(zone_name, "")
+
+
+
+    def _add_zone_entry(self, zone_name: str, variant_name: str) -> None:
+        """Add a zone and optional subzone to the first empty entry slot."""
+        entries = self._current_entries()
+
         for index, entry in enumerate(entries):
             if entry is None:
-                entries[index] = (zone_name, "")
+                entries[index] = (zone_name, variant_name)
                 self._render_entries()
                 return
 

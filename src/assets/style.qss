@@ -10,7 +10,12 @@ QLabel#homeDate, QLabel#homeTitle { color: @TEXT@; font-weight: 400; }
 QLabel#homeDate { color: @GOLD@; font-size: 14px; letter-spacing: 0.4px; }
 QLabel#mutedLabel { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
 QLabel#recordingNumber { color: @TEXT@; font-weight: 400; }
-QLabel#recordingTitle { color: @TEXT@; font-weight: 600; }
+QLabel#recordingTitle {
+    color: @TEXT@;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
 QLabel#recordingDetails { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
 QLabel#pageTitle {
     color: @TEXT@;
@@ -138,16 +143,25 @@ QFrame#editorPanelRight { background: @WINDOW@; }
 QFrame#editorPanelLeft { background: #090c10; }
 QLabel#editorHeading, QLabel#entryNumber, QLabel#entryZone { color: @TEXT@; }
 QLabel#editorHeading { font-size: @EDITOR_HEADER_FONT_SIZE@; }
-QLabel#entryVariant { color: @MUTED@; font-size: @SECONDARY_FONT_SIZE@; }
-QFrame#entryRow {
+QLabel#entryVariant {
+    color: @TEXT@;
+    font-size: @BODY_FONT_SIZE@;
+    font-weight: 400;
+}QFrame#entryRow {
     background: #090c10;
     border: 0;
     border-radius: @PANEL_RADIUS@;
 }
-QFrame#entryRow[hasEntry="true"] { background: @CARD@; }
+
+QFrame#entryRow[hasEntry="true"] {
+    background: @CARD@;
+    border: 1px solid #83cfff;
+    border-radius: @PANEL_RADIUS@;
+}
+
 QFrame#entryRow[hasEntry="true"]:hover {
     background: @HOVER_LIGHT@;
-    border: 0;
+    border: 1px solid #83cfff;
     border-radius: @PANEL_RADIUS@;
 }
 QPushButton#entryArrow {
@@ -161,15 +175,16 @@ QPushButton#entryArrow {
     border-radius: 0;
 }
 QPushButton#entryRemoveControl {
-    min-width: 24px;
-    max-width: 24px;
-    min-height: 24px;
-    max-height: 24px;
+    min-width: 32px;
+    max-width: 32px;
+    min-height: 32px;
+    max-height: 32px;
     padding: 0;
     background: transparent;
     border: 0;
     border-radius: @PANEL_RADIUS@;
 }
+
 QPushButton#entryRemoveControl:hover {
     background: transparent;
     border: 0;
@@ -184,13 +199,11 @@ QPushButton#zonePlaceholder {
     font-weight: 600;
     text-align: center;
     min-height: 0;
-    max-height: 16777215px;
+    max-height: 100000px;
 }
-QPushButton#zonePlaceholder:hover {
-    background: @SELECTED@;
-    border: @BORDER_WIDTH@ solid @GOLD@;
-    border-radius: @PANEL_RADIUS@;
-}
+
+
+
 QPushButton#nextWaveButton {
     min-width: 0;
     min-height: @EDITOR_HEADER_BUTTON_HEIGHT@;
@@ -202,6 +215,13 @@ QPushButton#nextWaveButton {
     border-radius: @PANEL_RADIUS@;
     color: @MUTED@;
     font-weight: 600;
+}
+
+QPushButton#zonePlaceholder[zoneHover="yes"]:enabled {
+    color: @TEXT@;
+    background: @SELECTED@;
+    border: @BORDER_WIDTH@ solid @GOLD@;
+    border-radius: @PANEL_RADIUS@;
 }
 QPushButton#nextWaveButton:hover {
     color: #f3f8ff;
