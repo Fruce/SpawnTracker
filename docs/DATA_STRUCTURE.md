@@ -32,7 +32,15 @@ Each map currently has three defined zones. An empty `spawn_variants` array mean
 
 ## Recording
 
-File: `data/recordings.json`
+Development file: `data/recordings.json`
+
+Packaged Windows file: `<installation folder>\data\recordings.json`
+
+On first launch, if the packaged recording file does not exist and
+`%LOCALAPPDATA%\SpawnTracker\recordings.json` exists, SpawnTracker copies the
+legacy file into the installation folder. The original remains in place during
+migration. The containing directory is created automatically when a recording
+is saved.
 
 SpawnTracker maintains one active recording. The JSON root is a single object containing:
 
@@ -83,6 +91,7 @@ Persistence behaviour:
 - Writes use a temporary file followed by atomic replacement.
 - Legacy recording arrays remain readable.
 - On migration from a legacy array, the original is backed up as `recordings.legacy-array.json`.
+- Packaged installs migrate the prior LocalAppData recording by copying it only when the install-folder destination is absent.
 - Only one active recording is permitted.
 
 `JsonMapCatalog` provides JSON array storage for map definitions.

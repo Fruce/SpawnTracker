@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-import re
+import os
+import shutil
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
 )
@@ -22,13 +25,38 @@ from PySide6.QtWidgets import (
 
 from ..core.models import Recording, create_recording, utc_timestamp
 from ..core.repositories import JsonRecordingRepository, PersistenceError
-from .screens import HomeScreen, MapSelectionScreen, PopOutWindow, WaveEditorScreen
+from .screens import (
+    HomeScreen,
+    MapSelectionScreen,
+    PopOutWindow,
+    WaveEditorScreen,
+    _catalog_identifier,
+)
 from .theme import Metrics
 
 
-def _catalog_identifier(label: str) -> str:
-    """Convert a confirmed display name into a stable JSON catalog key."""
-    return re.sub(r"[^a-z0-9]+", "-", label.casefold()).strip("-")
+def _recordings_path() -> Path:
+    if getattr(sys, "frozen", False):
+        install_dir = Path(sys.executable).resolve().parent
+        recordings_path = install_dir / "data" / "recordings.json"
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        legacy_path = (
+            Path(local_app_data) / "SpawnTracker" / "recordings.json"
+            if local_app_data
+            else None
+        )
+        if not recordings_path.exists() and legacy_path and legacy_path.is_file():
+            recordings_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copy2(legacy_path, recordings_path)
+            except OSError as error:
+                raise RuntimeError(
+                    f"Could not copy existing recordings from {legacy_path} "
+                    f"to {recordings_path}: {error}"
+                ) from error
+        return recordings_path
+
+    return Path(__file__).resolve().parents[2] / "data" / "recordings.json"
 
 
 class MainWindow(QMainWindow):
@@ -40,8 +68,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("SpawnTracker • Fruce")
-        logo_path = Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+        self.setWindowTitle("SpawnTracker \u2022 Developed by Fruce")
+        logo_path = Path(__file__).resolve().parents[1] / "assets" / "logo.ico"
         app_icon = QIcon(str(logo_path))
 
         self.setWindowIcon(app_icon)
@@ -49,8 +77,7 @@ class MainWindow(QMainWindow):
         if QApplication.instance() is not None:
             QApplication.instance().setWindowIcon(app_icon)
 
-        recordings_path = Path(__file__).resolve().parents[2] / "data" / "recordings.json"
-        self.recording_repository = JsonRecordingRepository(recordings_path)
+        self.recording_repository = JsonRecordingRepository(_recordings_path())
         self._load_error: str | None = None
         try:
             active_recording = self.recording_repository.load_active()

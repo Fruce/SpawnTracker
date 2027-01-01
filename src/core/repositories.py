@@ -39,6 +39,26 @@ def _read_json_array(path: Path) -> list[object]:
     return data
 
 
+def _recordings_from_data(data: object, path: Path) -> list[Recording]:
+    if data is None:
+        return []
+    if isinstance(data, dict):
+        raw_values = [data]
+    elif isinstance(data, list):
+        raw_values = data
+    else:
+        raise PersistenceError(f"Expected an object or JSON array in {path}")
+
+    try:
+        recordings = [Recording.from_dict(value) for value in raw_values]
+        ids = [recording.id for recording in recordings]
+        if len(ids) != len(set(ids)):
+            raise ValueError("recording IDs must be unique")
+        return recordings
+    except (TypeError, ValueError, KeyError) as exc:
+        raise PersistenceError(f"Invalid recording data in {path}: {exc}") from exc
+
+
 def _atomic_write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: str | None = None
@@ -71,23 +91,7 @@ class JsonRecordingRepository:
 
     def load_all(self) -> list[Recording]:
         """Return recordings from object or legacy-array JSON for compatibility."""
-        data = _read_json(self.path)
-        if data is None:
-            return []
-        if isinstance(data, dict):
-            raw_values = [data]
-        elif isinstance(data, list):
-            raw_values = data
-        else:
-            raise PersistenceError(f"Expected an object or JSON array in {self.path}")
-        try:
-            recordings = [Recording.from_dict(value) for value in raw_values]
-            ids = [recording.id for recording in recordings]
-            if len(ids) != len(set(ids)):
-                raise ValueError("recording IDs must be unique")
-            return recordings
-        except (TypeError, ValueError, KeyError) as exc:
-            raise PersistenceError(f"Invalid recording data in {self.path}: {exc}") from exc
+        return _recordings_from_data(_read_json(self.path), self.path)
 
     def load_active(self) -> Recording | None:
         """Return the latest recording during legacy array migration, otherwise the active recording."""
@@ -127,10 +131,11 @@ class JsonRecordingRepository:
                         raise PersistenceError(
                             f"Could not create legacy recording backup {backup}: {exc}"
                         ) from exc
-            self.load_all()
+            _recordings_from_data(existing, self.path)
 
         try:
-            serialized = Recording.from_dict(recording.to_dict()).to_dict()
+            serialized = recording.to_dict()
+            Recording.from_dict(serialized)
         except (TypeError, ValueError, KeyError) as exc:
             raise PersistenceError(f"Refusing to save invalid recording: {exc}") from exc
         _atomic_write_json(self.path, serialized)

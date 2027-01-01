@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
-from logging import root
 import re
+from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 
-import ctypes
-from ctypes import wintypes
-from turtle import title
-
 from PySide6.QtCore import QDate, QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QIcon, QMouseEvent, QFont, QFontMetrics
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QIcon, QMouseEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -21,6 +18,7 @@ from PySide6.QtWidgets import (
     QGraphicsBlurEffect,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
+    QGridLayout,
     QLabel,
     QPushButton,
     QMenu,
@@ -30,16 +28,21 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QApplication,
-    QGridLayout,
     QStackedLayout,
-    QGraphicsOpacityEffect,
-    QGridLayout, 
-    QScrollArea
 )
 
 from ..core.models import Recording, SpawnEntry, Wave
 from ..core.output import recording_wave_lines, zone_display_name
 from .theme import Metrics
+
+
+_ICON_DIR = Path(__file__).resolve().parents[1] / "assets" / "icons"
+_ENTRY_UP_ICON = QIcon(str(_ICON_DIR / "triangle-up.svg"))
+_ENTRY_UP_DISABLED_ICON = QIcon(str(_ICON_DIR / "triangle-up-disabled.svg"))
+_ENTRY_DOWN_ICON = QIcon(str(_ICON_DIR / "triangle-down.svg"))
+_ENTRY_DOWN_DISABLED_ICON = QIcon(str(_ICON_DIR / "triangle-down-disabled.svg"))
+_ENTRY_REMOVE_ICON = QIcon(str(_ICON_DIR / "x.svg"))
+_ENTRY_REMOVE_HOVER_ICON = QIcon(str(_ICON_DIR / "x-hover.svg"))
 
 
 def _catalog_identifier(label: str) -> str:
@@ -213,18 +216,16 @@ class _EntryRow(QFrame):
 class _HoverIconButton(QPushButton):
     """Swap only the icon color while the delete button is hovered."""
 
-    def __init__(self, normal_icon: Path, hover_icon: Path) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self._normal_icon = QIcon(str(normal_icon))
-        self._hover_icon = QIcon(str(hover_icon))
-        self.setIcon(self._normal_icon)
+        self.setIcon(_ENTRY_REMOVE_ICON)
 
     def enterEvent(self, event) -> None:  # noqa: N802 - Qt override
-        self.setIcon(self._hover_icon)
+        self.setIcon(_ENTRY_REMOVE_HOVER_ICON)
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802 - Qt override
-        self.setIcon(self._normal_icon)
+        self.setIcon(_ENTRY_REMOVE_ICON)
         super().leaveEvent(event)
 
 
@@ -1278,8 +1279,6 @@ class WaveEditorScreen(QWidget):
         layout.setContentsMargins(16, 10, 10, 10)
         layout.setSpacing(0)
 
-        icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
-
         # Entry name: centred across the full row.
         entry_label = QLabel("—", row)
         entry_label.setObjectName("entryZone")
@@ -1312,14 +1311,14 @@ class WaveEditorScreen(QWidget):
 
         up = QPushButton()
         up.setObjectName("entryArrow")
-        up.setIcon(QIcon(str(icon_dir / "triangle-up.svg")))
+        up.setIcon(_ENTRY_UP_ICON)
         up.setIconSize(QSize(12, 12))
         up.setFixedSize(24, 15)
         up.setAccessibleName("Move entry up")
 
         down = QPushButton()
         down.setObjectName("entryArrow")
-        down.setIcon(QIcon(str(icon_dir / "triangle-down.svg")))
+        down.setIcon(_ENTRY_DOWN_ICON)
         down.setIconSize(QSize(12, 12))
         down.setFixedSize(24, 15)
         down.setAccessibleName("Move entry down")
@@ -1335,9 +1334,7 @@ class WaveEditorScreen(QWidget):
         )
 
         # Overlaid remove button.
-        remove = _HoverIconButton(
-            icon_dir / "x.svg", icon_dir / "x-hover.svg"
-        )
+        remove = _HoverIconButton()
         remove.setParent(row)
         remove.setObjectName("entryRemoveControl")
         remove.setIconSize(QSize(28, 28))
@@ -1381,30 +1378,31 @@ class WaveEditorScreen(QWidget):
         try:
             with catalog_path.open("r", encoding="utf-8-sig") as file:
                 maps = json.load(file)
-        except (OSError, json.JSONDecodeError) as error:
+            if not isinstance(maps, list):
+                raise TypeError("catalog root must be a list")
+
+            selected_map = next(
+                (map_data for map_data in maps if map_data["name"] == map_name),
+                None,
+            )
+            if selected_map is None:
+                raise ValueError(f"Map not found in catalog: {map_name}")
+
+            zones = selected_map["zones"]
+            if not isinstance(zones, list):
+                raise TypeError("map zones must be a list")
+            zone_catalog = {zone["id"]: zone for zone in zones}
+            available_zones = tuple(zone["name"].upper() for zone in zones)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise RuntimeError(f"Could not load map catalog: {error}") from error
-
-        selected_map = next(
-            (map_data for map_data in maps if map_data["name"] == map_name),
-            None,
-        )
-
-        if selected_map is None:
-            raise ValueError(f"Map not found in catalog: {map_name}")
+        except (AttributeError, KeyError, TypeError) as error:
+            raise RuntimeError(f"Could not load map catalog: {error}") from error
 
         self.zones_panel.setToolTip("")
         self._wave_entries.clear()
         self.wave_selector.setCurrentIndex(0)
-
-        self._zone_catalog = {
-            zone["id"]: zone
-            for zone in selected_map["zones"]
-        }
-
-        self._available_zones = tuple(
-            zone["name"].upper()
-            for zone in selected_map["zones"]
-        )
+        self._zone_catalog = zone_catalog
+        self._available_zones = available_zones
 
         for button, name in zip(
             self.zone_buttons,
@@ -1489,7 +1487,6 @@ class WaveEditorScreen(QWidget):
     
     def _render_entries(self, *_args) -> None:
         entries = self._current_entries()
-        icon_dir = Path(__file__).resolve().parents[1] / "assets" / "icons"
 
         for index, (row, entry) in enumerate(
             zip(self.entry_rows, entries, strict=True)
@@ -1534,19 +1531,12 @@ class WaveEditorScreen(QWidget):
             row.down_button.setEnabled(can_move_down)
 
             # Update triangle icons.
-            up_icon = (
-                "triangle-up.svg"
-                if can_move_up
-                else "triangle-up-disabled.svg"
+            row.up_button.setIcon(
+                _ENTRY_UP_ICON if can_move_up else _ENTRY_UP_DISABLED_ICON
             )
-            down_icon = (
-                "triangle-down.svg"
-                if can_move_down
-                else "triangle-down-disabled.svg"
+            row.down_button.setIcon(
+                _ENTRY_DOWN_ICON if can_move_down else _ENTRY_DOWN_DISABLED_ICON
             )
-
-            row.up_button.setIcon(QIcon(str(icon_dir / up_icon)))
-            row.down_button.setIcon(QIcon(str(icon_dir / down_icon)))
 
             row.remove_button.setEnabled(entry is not None)
 

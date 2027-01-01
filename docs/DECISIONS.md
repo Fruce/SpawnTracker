@@ -50,3 +50,7 @@
 35. Preserve established UI behaviour when making changes.
 36. Do not invent map names, zones, or spawn variants.
 37. Update documentation when application behaviour or data definitions change.
+38. Packaged Windows recordings use `<installation folder>\data\recordings.json`; development recordings remain in `data/recordings.json`.
+39. On first packaged launch, an existing `%LOCALAPPDATA%\SpawnTracker\recordings.json` is copied to the install folder only if the destination does not exist. The original remains during migration.
+40. The NSIS uninstaller removes the installation folder and `%LOCALAPPDATA%\SpawnTracker` only after the user confirms permanent deletion.
+41. Packaged Windows builds use the multi-resolution icon generated from `src/assets/logo.png`; the app executable and installer carry Fruce publisher metadata.

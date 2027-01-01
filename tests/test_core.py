@@ -4,8 +4,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID
 
+import src.core.repositories as repositories_module
 from src.core import JsonMapCatalog, JsonRecordingRepository, PersistenceError, Recording, SpawnEntry, Wave, create_recording
 
 
@@ -53,6 +55,31 @@ class JsonPersistenceTests(unittest.TestCase):
         self.assertFalse(self.path.read_bytes().startswith(b"\xef\xbb\xbf"))
         reopened_repository = JsonRecordingRepository(self.path)
         self.assertEqual(reopened_repository.load_all(), [recording])
+
+    def test_saving_existing_recording_reads_existing_json_once(self) -> None:
+        recording = create_recording("Run", "map-id")
+        self.repository.save_active(recording)
+
+        with patch.object(
+            repositories_module,
+            "_read_json",
+            wraps=repositories_module._read_json,
+        ) as read_json:
+            self.repository.save_active(recording)
+
+        self.assertEqual(read_json.call_count, 1)
+
+    def test_save_active_still_validates_before_overwriting(self) -> None:
+        original = create_recording("Saved", "map-id")
+        self.repository.save_active(original)
+        original_bytes = self.path.read_bytes()
+
+        invalid = create_recording("Invalid", "map-id")
+        object.__setattr__(invalid, "name", "")
+        with self.assertRaisesRegex(PersistenceError, "Refusing to save invalid recording"):
+            self.repository.save_active(invalid)
+
+        self.assertEqual(self.path.read_bytes(), original_bytes)
 
     def test_bom_recordings_load_and_migrate_to_object_without_bom(self) -> None:
         original = create_recording("Existing", "map-id")

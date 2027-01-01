@@ -79,5 +79,6 @@ Closing the pop-out does not change the active recording.
 
 Application assets are stored in `src/assets/`:
 - `logo.png`
+- `logo.ico` (multi-resolution Windows application icon generated from `logo.png`)
 - `icons/`
 - `style.qss`
